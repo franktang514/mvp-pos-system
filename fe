@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Frontend — 靜態網頁  (port 3000)
+# 用法: ./fe   或  bash fe
+# 請先另開一個 terminal 跑 ./be
+
+set -e
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT/frontend"
+
+PORT="${FE_PORT:-3000}"
+HOST="${FE_HOST:-127.0.0.1}"
+API_BASE="${API_BASE:-http://127.0.0.1:8000}"
+
+if lsof -iTCP:"$PORT" -sTCP:LISTEN -t >/dev/null 2>&1; then
+  PID=$(lsof -iTCP:"$PORT" -sTCP:LISTEN -t | head -1)
+  echo "❌  Port $PORT 已被占用 (PID $PID)"
+  echo "   可執行: kill $PID"
+  echo "   或:     ./stop-fe"
+  exit 1
+fi
+
+# 檢查 backend 是否在線（不強制，只警告）
+if ! curl -sf "$API_BASE/api/health" >/dev/null 2>&1; then
+  echo "⚠️  偵測不到 Backend ($API_BASE)"
+  echo "   請先在另一個 terminal 執行: ./be"
+  echo ""
+fi
+
+echo "☕  AI Coffee Frontend 啟動中…"
+echo "   網站: http://$HOST:$PORT"
+echo "   API : $API_BASE"
+echo "   停止: Ctrl+C  或  ./stop-fe"
+echo ""
+
+# 用 Python 內建 HTTP server 提供 frontend 靜態檔
+# 注入 API_BASE 到 index（若需要可改 frontend/index.html 內的 window.API_BASE）
+exec python3 -m http.server "$PORT" --bind "$HOST"

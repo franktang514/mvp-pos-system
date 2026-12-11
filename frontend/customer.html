@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="AI Coffee 無障礙點餐：符合 WCAG 精神，支援讀屏、高對比、字體縮放與鍵盤操作" />
+  <title>AI Coffee 顧客點餐</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="/static/api_base.js"></script>
+  <script>
+    window.API_BASE = window.API_BASE || "http://127.0.0.1:8000";
+  </script>
+</head>
+<body>
+  <div class="skip-links">
+    <a class="skip-link" href="#main-content">跳到主要內容</a>
+    <a class="skip-link" href="#menu-grid" id="skip-menu">跳到菜單</a>
+    <a class="skip-link" href="#cart-section" id="skip-cart">跳到購物車</a>
+  </div>
+
+  <header class="header customer-header" role="banner">
+    <div class="logo">
+      <div class="logo-icon" role="img" aria-label="AI Coffee 咖啡圖示">☕</div>
+      <div>
+        <h1>AI Coffee 顧客點餐</h1>
+        <span>選擇咖啡 · 付款 · 無障礙支援</span>
+      </div>
+    </div>
+    <nav class="header-actions" aria-label="頁面導覽與無障礙設定">
+      <div class="a11y-toolbar" role="toolbar" aria-label="無障礙設定">
+        <span class="a11y-toolbar-label" id="a11y-toolbar-label">無障礙</span>
+        <div class="a11y-font-group" role="group" aria-labelledby="a11y-font-label-text">
+          <span class="sr-only" id="a11y-font-label-text">字體大小</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-a11y-font-dec" aria-label="縮小字體">A−</button>
+          <span id="a11y-font-label" aria-live="polite">100%</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-a11y-font-inc" aria-label="放大字體">A+</button>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-a11y-contrast" aria-pressed="false" title="切換高對比模式（對比度 ≥ 4.5:1）">
+          高對比：關
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-a11y-help" aria-expanded="false" aria-controls="a11y-help-panel">
+          無障礙說明
+        </button>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-tts" aria-pressed="true" title="開關語音朗讀" aria-label="開關語音朗讀">
+        🔊 語音朗讀：開
+      </button>
+      <a class="btn btn-secondary btn-sm" href="/index.html">回入口</a>
+      <a class="btn btn-secondary btn-sm" href="/manager.html">店長端</a>
+    </nav>
+  </header>
+
+  <div class="a11y-banner" role="region" aria-label="無障礙功能說明摘要">
+    <div class="a11y-banner-inner">
+      <p class="a11y-banner-text">
+        <strong>WCAG 無障礙：</strong>
+        完整 ARIA／替代文字、字體放大與高對比（≥ 4.5:1）、全鍵盤操作（Tab／Enter）。
+        相容 iOS VoiceOver、Android TalkBack。
+      </p>
+    </div>
+    <div
+      id="a11y-help-panel"
+      class="a11y-help-panel"
+      hidden
+      tabindex="-1"
+      role="region"
+      aria-labelledby="a11y-help-title"
+    >
+      <h3 id="a11y-help-title">本系統無障礙設計（參考國際 WCAG）</h3>
+      <p>
+        點餐介面依循網頁內容無障礙指南（WCAG）精神，確保能與智慧型手機內建輔助功能相容，
+        做法類似 Uber Eats、Foodpanda、inline、Ocard 等常見線上點餐系統。
+      </p>
+      <ul>
+        <li>
+          <strong>讀屏軟體友善：</strong>
+          完整 Alt 替代文字與 ARIA 標籤。視障用戶可用 iOS VoiceOver 或 Android TalkBack
+          流暢聽取菜單、調整份量並送出訂單。
+        </li>
+        <li>
+          <strong>高對比與字體縮放：</strong>
+          支援系統／瀏覽器字體放大，並提供介面內 A+／A− 與高對比模式；
+          色彩搭配目標對比度至少 4.5:1，方便低視能或高齡顧客閱讀。
+        </li>
+        <li>
+          <strong>鍵盤與單指導航：</strong>
+          網頁版支援全鍵盤操作（Tab 切換焦點、Enter 確認、Escape 關閉對話框），
+          不需依賴滑鼠精準點擊；觸控按鈕亦加大點擊區域。
+        </li>
+        <li>
+          <strong>語音點餐下單：</strong>
+          可直接說出品名與數量（如「兩杯美式」），再說「確認下單」前往付款；
+          亦支援讀出菜單、清空購物車、指定付款方式。
+        </li>
+      </ul>
+      <p class="hint" style="margin:0">
+        快捷提示：語音點餐 · Tab 移動 · Enter 啟用 · Escape 關閉支援視窗 · 右下角請求店長支援。
+      </p>
+    </div>
+  </div>
+
+  <main id="main-content" class="container customer-layout" role="main">
+    <!-- 點餐區 -->
+    <section class="card" aria-labelledby="menu-title">
+      <h2 id="menu-title">菜單 <span class="badge">點擊、鍵盤或語音</span></h2>
+
+      <!-- AI 對話點餐（DeepSeek） -->
+      <div class="voice-order-panel ai-order-panel" role="region" aria-labelledby="voice-order-title">
+        <div class="voice-order-header">
+          <h3 id="voice-order-title">🤖 AI 對話點餐</h3>
+          <div class="ai-order-actions">
+            <button
+              type="button"
+              class="btn btn-primary"
+              id="btn-voice-order"
+              aria-pressed="false"
+              aria-describedby="voice-order-hint"
+            >
+              🎤 按住說話
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-ai-order-clear" title="清除對話">
+              清除對話
+            </button>
+          </div>
+        </div>
+        <p id="voice-order-hint" class="hint">
+          用自然語言跟 AI 聊天點餐（DeepSeek）。例：「我想要兩杯美式少冰」「改成拿鐵」「確認下單並前往 Stripe 測試付款」。
+          按麥克風 → 聽到嗶聲後說話 → AI 會回覆並幫你改購物車／下單。也可下方打字。
+        </p>
+        <div class="ai-order-chat" id="ai-order-chat" aria-live="polite" aria-relevant="additions">
+          <div class="chat-bubble sender-manager">
+            <div class="chat-meta">AI 店員</div>
+            <div class="chat-text">你好！想喝點什麼？跟我說品名與數量即可，例如「兩杯美式」。</div>
+          </div>
+        </div>
+        <div class="ai-order-compose">
+          <label class="sr-only" for="ai-order-input">打字跟 AI 說</label>
+          <input
+            type="text"
+            id="ai-order-input"
+            placeholder="打字：兩杯美式少冰，確認下單…"
+            autocomplete="off"
+            maxlength="500"
+          />
+          <button type="button" class="btn btn-primary" id="btn-ai-order-send">送出</button>
+        </div>
+        <div class="voice-order-transcript" id="voice-transcript" aria-live="polite" aria-atomic="true">
+          <span class="muted">語音辨識會顯示在這裡</span>
+        </div>
+        <p class="hint" id="voice-order-status" role="status" aria-live="polite"></p>
+        <p class="hint" id="ai-order-meta" hidden></p>
+      </div>
+
+      <div class="form-grid" style="margin-bottom:1rem">
+        <div class="field">
+          <label for="cust-name">您的稱呼（可選）</label>
+          <input type="text" id="cust-name" placeholder="例：小明 / Walk-in" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="cust-notes">備註（少冰、外帶…）</label>
+          <input type="text" id="cust-notes" placeholder="可語音或打字" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="cust-a11y">無障礙需求（可選）</label>
+          <input
+            type="text"
+            id="cust-a11y"
+            placeholder="例：視障、需語音確認、行動不便"
+            autocomplete="off"
+            aria-describedby="cust-a11y-hint"
+          />
+          <p id="cust-a11y-hint" class="hint">此資訊會傳給店長，方便提供現場協助。</p>
+        </div>
+      </div>
+      <div
+        class="product-grid"
+        id="menu-grid"
+        role="list"
+        aria-label="可選產品，使用 Tab 選擇後按 Enter 加入購物車，或使用語音點餐"
+      ></div>
+      <p class="hint" id="menu-hint">
+        可用<strong>語音點餐</strong>、鍵盤（Tab／Enter）或點擊加入購物車。需要協助請用右下角「請求店長支援」。
+      </p>
+    </section>
+
+    <!-- 購物車 / 結帳 -->
+    <aside class="card cart-card customer-cart" aria-labelledby="cart-title" id="cart-section">
+      <h2 id="cart-title">購物車</h2>
+      <div class="table-wrap cart-table-wrap">
+        <table aria-describedby="cart-title">
+          <thead>
+            <tr>
+              <th scope="col">品項</th>
+              <th scope="col">數量</th>
+              <th scope="col">小計</th>
+              <th scope="col"><span class="sr-only">操作</span></th>
+            </tr>
+          </thead>
+          <tbody id="cart-tbody">
+            <tr><td colspan="4" class="muted">尚未選取產品</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cart-totals" aria-live="polite" aria-atomic="true">
+        <div class="cart-row"><span>小計</span><strong id="cart-subtotal">$0</strong></div>
+        <div class="cart-row total"><span>應付</span><strong id="cart-total">$0</strong></div>
+      </div>
+      <div class="field" style="margin-top:0.85rem">
+        <label for="cust-pay">付款方式</label>
+        <select id="cust-pay" aria-required="true">
+          <option value="Stripe">Stripe（测试支付）</option>
+        </select>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-primary" id="btn-checkout" aria-describedby="checkout-hint">
+          前往 Stripe 付款
+        </button>
+        <button type="button" class="btn btn-secondary" id="btn-clear-cart">清空</button>
+      </div>
+      <p id="checkout-hint" class="hint">送出訂單後會跳轉至 Stripe 測試付款頁；只有付款獲確認後才會送交製作。</p>
+      <div id="order-result" class="order-result" hidden aria-live="polite" role="status"></div>
+    </aside>
+
+    <!-- 我的訂單狀態 -->
+    <section class="card full-span" aria-labelledby="my-order-title">
+      <h2 id="my-order-title">我的訂單狀態</h2>
+      <div id="my-orders" class="my-orders" aria-live="polite" aria-relevant="additions text">
+        <p class="muted">下單後會顯示在這裡</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- 客訴走 WhatsApp AI（防衝突屏障），非現場爭執 -->
+  <button
+    type="button"
+    class="support-fab"
+    id="btn-open-wa-complaint"
+    aria-haspopup="dialog"
+    aria-controls="wa-complaint-modal"
+    aria-label="WhatsApp 反映問題（AI 客服，非現場爭執）"
+    style="bottom: 5.5rem"
+  >
+    <span aria-hidden="true">💬</span>
+    <span>WhatsApp 反映問題</span>
+  </button>
+
+  <!-- 支援浮動按鈕 -->
+  <button
+    type="button"
+    class="support-fab"
+    id="btn-open-support"
+    aria-haspopup="dialog"
+    aria-controls="support-modal"
+    aria-label="請求店長支援（語音或打字）"
+  >
+    <span aria-hidden="true">🆘</span>
+    <span>請求店長支援</span>
+  </button>
+
+  <!-- WhatsApp AI 客訴 modal（防衝突屏障） -->
+  <div
+    class="modal-backdrop"
+    id="wa-complaint-modal"
+    hidden
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="wa-complaint-title"
+  >
+    <div class="modal-panel support-panel">
+      <div class="modal-header">
+        <h2 id="wa-complaint-title">WhatsApp 反映問題</h2>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-close-wa" aria-label="關閉">關閉</button>
+      </div>
+      <p class="hint" style="margin-bottom:0.75rem">
+        客訴由 <strong>WhatsApp AI</strong> 處理，無需到櫃檯爭論。
+        現場員工只負責依指示做咖啡，不會被捲入衝突。
+      </p>
+      <div class="form-grid" style="margin-bottom:0.75rem">
+        <div class="field">
+          <label for="wa-cust-name">您的稱呼</label>
+          <input type="text" id="wa-cust-name" placeholder="例：陳小姐" />
+        </div>
+        <div class="field">
+          <label for="wa-cust-phone">電話（選填）</label>
+          <input type="text" id="wa-cust-phone" placeholder="+852…" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="wa-cust-msg">想反映的問題</label>
+        <textarea id="wa-cust-msg" rows="3" placeholder="例：等候太久、溫度不對、訂單有誤…"></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-primary" id="btn-wa-cust-send">傳送給 AI 客服</button>
+      </div>
+      <div id="wa-cust-result" class="order-result" hidden style="margin-top:0.85rem" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- 支援對話 modal -->
+  <div
+    class="modal-backdrop"
+    id="support-modal"
+    hidden
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="support-modal-title"
+  >
+    <div class="modal-panel support-panel">
+      <div class="modal-header">
+        <h2 id="support-modal-title">店長支援（語音／打字）</h2>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-close-support" aria-label="關閉支援視窗">關閉</button>
+      </div>
+      <p class="hint" style="margin-bottom:0.75rem" id="support-desc">
+        可用<strong>打字</strong>或<strong>語音</strong>告訴店長您的需要（點餐協助、確認訂單、無障礙服務等）。
+        按 Escape 可關閉此視窗。
+      </p>
+      <div class="form-grid" style="margin-bottom:0.75rem">
+        <div class="field">
+          <label for="sup-mode">偏好方式</label>
+          <select id="sup-mode">
+            <option value="either">語音或打字都可以</option>
+            <option value="voice">偏好語音</option>
+            <option value="text">偏好打字</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sup-subject">主題</label>
+          <input type="text" id="sup-subject" placeholder="例：需要協助選咖啡" value="需要店長協助" />
+        </div>
+      </div>
+      <div id="support-chat" class="support-chat" aria-live="polite" aria-relevant="additions" aria-label="支援對話紀錄"></div>
+      <div class="support-compose">
+        <label class="sr-only" for="sup-input">輸入訊息</label>
+        <textarea id="sup-input" rows="2" placeholder="輸入訊息，或按麥克風說話…" aria-describedby="sup-status"></textarea>
+        <div class="support-compose-actions">
+          <button type="button" class="btn btn-secondary" id="btn-sup-voice" aria-pressed="false" aria-label="開始或停止語音輸入">
+            🎤 語音輸入
+          </button>
+          <button type="button" class="btn btn-primary" id="btn-sup-send">送出</button>
+          <button type="button" class="btn btn-secondary" id="btn-sup-start" hidden>開始新對話</button>
+        </div>
+      </div>
+      <p class="hint" id="sup-status" aria-live="polite" role="status"></p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <script src="/static/a11y.js?v=20260727e"></script>
+  <script src="/static/customer.js?v=20260727e"></script>
+</body>
+</html>

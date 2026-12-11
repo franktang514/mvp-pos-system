@@ -1,0 +1,1 @@
+# AI Coffee Manager package

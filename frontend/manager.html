@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Coffee 店長營運中心</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="/static/api_base.js"></script>
+  <script>
+    // Backend API：?api= / localStorage / 預設 127.0.0.1:8000（見 api_base.js）
+    window.API_BASE = window.API_BASE || "http://127.0.0.1:8000";
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳到主要內容</a>
+  <header class="header" role="banner">
+    <div class="logo">
+      <div class="logo-icon" role="img" aria-label="AI Coffee 咖啡圖示">☕</div>
+      <div>
+        <h1>AI Coffee 店長營運中心</h1>
+        <span>現場服務 · 數據 · 預測 · 無障礙</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="a11y-toolbar" role="toolbar" aria-label="無障礙設定">
+        <span class="a11y-toolbar-label">無障礙</span>
+        <div class="a11y-font-group" role="group" aria-label="字體大小">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-a11y-font-dec" aria-label="縮小字體">A−</button>
+          <span id="a11y-font-label" aria-live="polite">100%</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-a11y-font-inc" aria-label="放大字體">A+</button>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-a11y-contrast" aria-pressed="false">
+          高對比：關
+        </button>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-mgr-tts" aria-pressed="true" aria-label="開關語音播報">🔊 語音播報：開</button>
+      <a class="btn btn-secondary btn-sm" href="/staff.html">員工平板</a>
+      <a class="btn btn-secondary btn-sm" href="/customer.html">顧客端</a>
+      <a class="btn btn-secondary btn-sm" href="/index.html">回入口</a>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="店長功能分頁">
+      <button type="button" class="tab active" data-panel="service" role="tab" aria-selected="true">現場服務</button>
+      <button type="button" class="tab" data-panel="barrier" role="tab" aria-selected="false">防衝突屏障</button>
+      <button type="button" class="tab" data-panel="dashboard" role="tab" aria-selected="false">儀表板</button>
+      <button type="button" class="tab" data-panel="daily-report" role="tab" aria-selected="false">每日整理</button>
+      <button type="button" class="tab" data-panel="receipts" role="tab" aria-selected="false">收據 / POS</button>
+      <button type="button" class="tab" data-panel="ai-agent" role="tab" aria-selected="false">AI Agent</button>
+      <button type="button" class="tab" data-panel="products" role="tab" aria-selected="false">產品管理</button>
+      <button type="button" class="tab" data-panel="input" role="tab" aria-selected="false">每日數據</button>
+      <button type="button" class="tab" data-panel="history-forecast" role="tab" aria-selected="false">歷史預測</button>
+      <button type="button" class="tab" data-panel="business-model" role="tab" aria-selected="false">36 月模型</button>
+      <button type="button" class="tab" data-panel="monte-carlo" role="tab" aria-selected="false">Monte Carlo</button>
+    </nav>
+  </header>
+
+  <main id="main-content" class="container">
+    <!-- 現場服務：顧客訂單 + 無障礙支援 -->
+    <section id="panel-service" class="panel active" aria-labelledby="service-title">
+      <div class="card" style="margin-bottom:1.25rem">
+        <div class="report-header">
+          <div>
+            <h2 id="service-title" style="margin-bottom:0.25rem">現場服務 · 無障礙中心</h2>
+            <p class="hint" style="margin:0">
+              即時查看顧客點單、語音播報新單，並以語音／打字回覆顧客支援請求
+            </p>
+          </div>
+          <div class="form-actions" style="margin-top:0">
+            <label class="a11y-check">
+              <input type="checkbox" id="svc-auto-announce" checked />
+              新訂單自動語音播報
+            </label>
+            <a class="btn btn-primary" href="/staff.html" target="_blank" rel="noopener">員工紅綠燈平板</a>
+            <button type="button" class="btn btn-secondary" id="btn-svc-refresh">重新整理</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="barrier-banner" role="note">
+        <div style="flex:1;min-width:220px">
+          <h3>認知減負 · 防衝突屏障</h3>
+          <p>
+            <strong>紅綠燈排單：</strong>AI 算好時間與優先次序，轉成紅／黃／綠色塊；員工只需按全自動咖啡機數字鍵。
+            <strong>防衝突：</strong>點單走 WebApp，客訴走 WhatsApp AI，阻絕突發社交衝突。
+          </p>
+          <div class="barrier-links">
+            <a class="btn btn-secondary btn-sm" href="/staff.html">開啟員工平板</a>
+            <button type="button" class="btn btn-secondary btn-sm" data-panel-jump="barrier">查看 WhatsApp AI 客訴</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="svc-stats">
+        <div class="stat-card"><div class="label">待處理訂單</div><div class="value blue" id="svc-active">—</div></div>
+        <div class="stat-card"><div class="label">製作中</div><div class="value orange" id="svc-preparing">—</div></div>
+        <div class="stat-card"><div class="label">可取餐</div><div class="value green" id="svc-ready">—</div></div>
+        <div class="stat-card"><div class="label">今日顧客單</div><div class="value" id="svc-today">—</div></div>
+        <div class="stat-card"><div class="label">今日線上營收</div><div class="value accent" id="svc-revenue">—</div></div>
+        <div class="stat-card"><div class="label">開放支援</div><div class="value orange" id="svc-support">—</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>顧客訂單 <span class="badge">即時</span></h2>
+          <div id="svc-orders" class="svc-orders" aria-live="polite"></div>
+          <p class="hint">新訂單會語音朗讀品項；可按狀態按鈕推進：已付款 → 製作中 → 可取餐 → 完成。</p>
+        </div>
+
+        <div class="card">
+          <h2>店長支援台 <span class="badge">語音 / 打字</span></h2>
+          <div class="support-desk">
+            <div class="support-session-list" id="svc-session-list" aria-label="支援對話列表"></div>
+            <div class="support-desk-main">
+              <div id="svc-chat" class="support-chat" aria-live="polite">
+                <p class="muted">選擇左側對話，或以語音／打字回覆顧客</p>
+              </div>
+              <div class="support-compose">
+                <label class="sr-only" for="svc-reply">回覆顧客</label>
+                <textarea id="svc-reply" rows="2" placeholder="輸入回覆，或按麥克風說話…" disabled></textarea>
+                <div class="support-compose-actions">
+                  <button type="button" class="btn btn-secondary" id="btn-svc-voice" disabled>🎤 語音回覆</button>
+                  <button type="button" class="btn btn-primary" id="btn-svc-send" disabled>送出</button>
+                  <button type="button" class="btn btn-secondary" id="btn-svc-close" disabled>結束對話</button>
+                </div>
+              </div>
+              <p class="hint" id="svc-chat-status" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 防衝突屏障：WhatsApp AI 客訴 -->
+    <section id="panel-barrier" class="panel" aria-labelledby="barrier-title">
+      <div class="card" style="margin-bottom:1.25rem">
+        <div class="report-header">
+          <div>
+            <h2 id="barrier-title" style="margin-bottom:0.25rem">防衝突屏障 · WhatsApp AI</h2>
+            <p class="hint" style="margin:0">
+              所有客訴經 WhatsApp AI 自動回覆，現場認知障礙／自閉症員工不必面對爭執。嚴重個案才升級店長。
+            </p>
+          </div>
+          <div class="form-actions" style="margin-top:0">
+            <a class="btn btn-secondary" href="/staff.html">員工紅綠燈平板</a>
+            <button type="button" class="btn btn-secondary" id="btn-wa-refresh">重新整理</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="barrier-banner">
+        <div style="flex:1">
+          <h3>兩道屏障如何保護員工</h3>
+          <ul>
+            <li><strong>點單通道：</strong>僅經顧客 WebApp，減少櫃檯口頭施壓與臨時改單。</li>
+            <li><strong>客訴通道：</strong>WhatsApp AI 致歉、分流、補償建議；員工只做咖啡機按鍵。</li>
+            <li><strong>紅綠燈：</strong>紅＝立刻做、黃＝接著做、綠＝現在做／排隊；AI 已排好次序。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="wa-stats">
+        <div class="stat-card"><div class="label">今日客訴</div><div class="value" id="wa-today">—</div></div>
+        <div class="stat-card"><div class="label">AI 已回覆</div><div class="value green" id="wa-ai">—</div></div>
+        <div class="stat-card"><div class="label">升級店長</div><div class="value orange" id="wa-esc">—</div></div>
+        <div class="stat-card"><div class="label">待處理</div><div class="value blue" id="wa-open">—</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>WhatsApp 客訴台 <span class="badge">AI 屏障</span></h2>
+          <div class="wa-desk">
+            <div class="wa-list" id="wa-list" aria-label="客訴列表"></div>
+            <div>
+              <div id="wa-chat" class="wa-chat" aria-live="polite">
+                <p class="muted" style="text-align:center;margin:auto">選擇左側客訴查看 AI 回覆</p>
+              </div>
+              <div class="wa-compose">
+                <label class="sr-only" for="wa-manager-reply">店長補充回覆</label>
+                <textarea id="wa-manager-reply" rows="2" placeholder="僅升級個案需店長補充…" disabled></textarea>
+                <div class="form-actions" style="margin-top:0">
+                  <button type="button" class="btn btn-secondary" id="btn-wa-ai" disabled>再跑 AI 回覆</button>
+                  <button type="button" class="btn btn-primary" id="btn-wa-send" disabled>店長回覆</button>
+                  <button type="button" class="btn btn-secondary" id="btn-wa-close" disabled>結案</button>
+                </div>
+              </div>
+              <p class="hint" id="wa-status" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>模擬顧客 WhatsApp 客訴</h2>
+          <p class="hint">測試屏障：送出後 AI 會立刻回覆，員工端不會收到衝突通知。</p>
+          <div class="wa-simulate">
+            <div class="form-grid">
+              <div class="field">
+                <label for="wa-sim-name">顧客名稱</label>
+                <input type="text" id="wa-sim-name" value="測試顧客" />
+              </div>
+              <div class="field">
+                <label for="wa-sim-phone">電話（選填）</label>
+                <input type="text" id="wa-sim-phone" placeholder="+852…" />
+              </div>
+            </div>
+            <div class="field" style="margin-top:0.65rem">
+              <label for="wa-sim-msg">客訴內容</label>
+              <textarea id="wa-sim-msg" rows="3" placeholder="例：等了很久還沒好，而且溫度不夠熱…">等了很久還沒好，而且拿鐵不夠熱，很不滿意！</textarea>
+            </div>
+            <div class="form-actions">
+              <button type="button" class="btn btn-primary" id="btn-wa-simulate">送出並由 AI 回覆</button>
+            </div>
+          </div>
+          <div id="wa-sim-result" class="ai-block" style="margin-top:1rem" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 儀表板 -->
+    <section id="panel-dashboard" class="panel">
+      <div class="stats-grid" id="summary-stats">
+        <div class="stat-card"><div class="label">累計營業日</div><div class="value blue" id="s-days">—</div></div>
+        <div class="stat-card"><div class="label">累計杯數</div><div class="value" id="s-cups">—</div></div>
+        <div class="stat-card"><div class="label">累計營業額 (HKD)</div><div class="value accent" id="s-revenue">—</div></div>
+        <div class="stat-card"><div class="label">日均杯數</div><div class="value green" id="s-avg-cups">—</div></div>
+        <div class="stat-card"><div class="label">平均客單價</div><div class="value orange" id="s-avg-price">—</div></div>
+        <div class="stat-card"><div class="label">日均營業額</div><div class="value" id="s-avg-rev">—</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>近 30 日營業額 <span class="badge">HKD</span></h2>
+          <div class="chart-box"><canvas id="chart-revenue"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>近 30 日杯數</h2>
+          <div class="chart-box"><canvas id="chart-cups"></canvas></div>
+        </div>
+      </div>
+
+      <div class="section-title" style="margin-top:0.5rem">今日 Pie Chart</div>
+      <div class="grid-3">
+        <div class="card">
+          <h2>今日品項 · 杯數 <span class="badge">Pie</span></h2>
+          <div class="chart-box chart-pie"><canvas id="chart-dash-qty-pie"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>今日品項 · 營收 <span class="badge">Pie</span></h2>
+          <div class="chart-box chart-pie"><canvas id="chart-dash-rev-pie"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>今日付款方式 <span class="badge">Pie</span></h2>
+          <div class="chart-box chart-pie"><canvas id="chart-dash-pay-pie"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:0.25rem">
+        <div class="card">
+          <h2>累計產品銷量佔比 <span class="badge">Pie</span></h2>
+          <div class="chart-box chart-pie"><canvas id="chart-dash-alltime-pie"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>今日成本結構 <span class="badge">Pie</span></h2>
+          <div class="chart-box chart-pie"><canvas id="chart-dash-cost-pie"></canvas></div>
+          <p class="hint">毛利 vs 變動成本（COGS）佔營收結構</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 每日整理 -->
+    <section id="panel-daily-report" class="panel">
+      <div class="card" style="margin-bottom:1.25rem">
+        <div class="report-header">
+          <div>
+            <h2 style="margin-bottom:0.25rem">每日圖表整理</h2>
+            <p class="hint" style="margin:0">熱門品項、時段尖峰、付款結構、近 7 日趨勢</p>
+          </div>
+          <div class="report-controls">
+            <div class="field">
+              <label>日期</label>
+              <input type="date" id="dr-date" />
+            </div>
+            <button type="button" class="btn btn-primary" id="btn-dr-load">更新報表</button>
+            <button type="button" class="btn btn-secondary" id="btn-dr-today">今天</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="dr-stats">
+        <div class="stat-card"><div class="label">收據數</div><div class="value blue" id="dr-receipts">—</div></div>
+        <div class="stat-card"><div class="label">總杯數</div><div class="value" id="dr-cups">—</div></div>
+        <div class="stat-card"><div class="label">營業額</div><div class="value accent" id="dr-revenue">—</div></div>
+        <div class="stat-card"><div class="label">毛利</div><div class="value green" id="dr-gp">—</div></div>
+        <div class="stat-card"><div class="label">平均客單</div><div class="value orange" id="dr-ticket">—</div></div>
+        <div class="stat-card"><div class="label">vs 昨日營收</div><div class="value" id="dr-vs">—</div></div>
+      </div>
+
+      <div class="card" style="margin-bottom:1.25rem">
+        <h2>今日重點 <span class="badge" id="dr-source-badge">—</span></h2>
+        <div class="insight-list" id="dr-insights"></div>
+        <div class="hot-picks" id="dr-hot-picks"></div>
+      </div>
+
+      <div class="section-title">Pie Chart 佔比</div>
+      <div class="grid-3">
+        <div class="card">
+          <h2>品項杯數佔比 <span class="badge">Pie</span></h2>
+          <div class="chart-box chart-pie"><canvas id="chart-dr-qty-pie"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>品項營收佔比 <span class="badge">Pie</span></h2>
+          <div class="chart-box chart-pie"><canvas id="chart-dr-revenue-share"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>付款方式 <span class="badge">Pie</span></h2>
+          <div class="chart-box chart-pie"><canvas id="chart-dr-payment"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>熱門品項（杯數） <span class="badge">Bar</span></h2>
+          <div class="chart-box"><canvas id="chart-dr-popular"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>成本 vs 毛利 <span class="badge">Pie</span></h2>
+          <div class="chart-box chart-pie"><canvas id="chart-dr-margin-pie"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>時段分佈（收據） <span class="badge">Bar</span></h2>
+          <div class="chart-box"><canvas id="chart-dr-hourly"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>品項毛利佔比 <span class="badge">Pie</span></h2>
+          <div class="chart-box chart-pie"><canvas id="chart-dr-gp-pie"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:1.25rem">
+        <h2>近 7 日趨勢</h2>
+        <div class="chart-box tall"><canvas id="chart-dr-week"></canvas></div>
+      </div>
+
+      <div class="card">
+        <h2>品項排行榜</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>品項</th>
+                <th>杯數</th>
+                <th>佔比</th>
+                <th>營收</th>
+                <th>營收佔比</th>
+                <th>毛利</th>
+                <th>出現收據</th>
+              </tr>
+            </thead>
+            <tbody id="dr-rank-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 收據 / POS -->
+    <section id="panel-receipts" class="panel">
+      <div class="stats-grid" id="receipt-day-stats">
+        <div class="stat-card"><div class="label">今日收據</div><div class="value blue" id="rs-count">—</div></div>
+        <div class="stat-card"><div class="label">今日杯數</div><div class="value" id="rs-cups">—</div></div>
+        <div class="stat-card"><div class="label">今日營業額</div><div class="value accent" id="rs-revenue">—</div></div>
+        <div class="stat-card"><div class="label">今日毛利</div><div class="value green" id="rs-gp">—</div></div>
+        <div class="stat-card"><div class="label">作廢張數</div><div class="value orange" id="rs-void">—</div></div>
+      </div>
+
+      <div class="pos-layout">
+        <div class="card">
+          <h2>點餐開單 <span class="badge">POS</span></h2>
+          <div class="form-grid" style="margin-bottom:0.85rem">
+            <div class="field">
+              <label>收據日期</label>
+              <input type="date" id="rc-date" />
+            </div>
+            <div class="field">
+              <label>付款方式</label>
+              <select id="rc-pay">
+                <option value="現金">現金</option>
+                <option value="信用卡">信用卡</option>
+                <option value="轉數快">轉數快</option>
+                <option value="八達通">八達通</option>
+                <option value="Alipay/WeChat">Alipay/WeChat</option>
+                <option value="其他">其他</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>顧客名稱（可選）</label>
+              <input type="text" id="rc-customer" placeholder="例: Walk-in" />
+            </div>
+            <div class="field">
+              <label>整單折扣 (HKD)</label>
+              <input type="number" id="rc-discount" min="0" step="0.5" value="0" />
+            </div>
+          </div>
+          <div class="product-grid" id="rc-product-grid"></div>
+          <p class="hint">點擊產品加入購物車；開立後會自動同步到當日營業數據。</p>
+        </div>
+
+        <div class="card cart-card">
+          <h2>購物車</h2>
+          <div class="table-wrap cart-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>品項</th>
+                  <th>單價</th>
+                  <th>數量</th>
+                  <th>小計</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="rc-cart-tbody">
+                <tr><td colspan="5" class="muted">尚未選取產品</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="cart-totals">
+            <div class="cart-row"><span>小計</span><strong id="rc-subtotal">$0</strong></div>
+            <div class="cart-row"><span>折扣</span><strong id="rc-discount-show">$0</strong></div>
+            <div class="cart-row total"><span>應付</span><strong id="rc-total">$0</strong></div>
+            <div class="cart-row muted-row"><span>杯數 / 成本</span><span id="rc-meta">0 杯 · COGS $0</span></div>
+          </div>
+          <div class="field" style="margin-top:0.75rem">
+            <label>備註</label>
+            <input type="text" id="rc-notes" placeholder="少冰 / 外帶…" />
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-primary" id="btn-rc-issue">開立收據</button>
+            <button type="button" class="btn btn-secondary" id="btn-rc-clear">清空購物車</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>收據紀錄</h2>
+          <div class="form-grid" style="margin-bottom:0.75rem">
+            <div class="field">
+              <label>篩選日期</label>
+              <input type="date" id="rc-filter-date" />
+            </div>
+            <div class="field">
+              <label>狀態</label>
+              <select id="rc-filter-status">
+                <option value="">全部</option>
+                <option value="paid">已付款</option>
+                <option value="void">已作廢</option>
+              </select>
+            </div>
+            <div class="field" style="justify-content:flex-end">
+              <label>&nbsp;</label>
+              <button type="button" class="btn btn-secondary" id="btn-rc-refresh">重新整理</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>編號</th>
+                  <th>時間</th>
+                  <th>付款</th>
+                  <th>杯數</th>
+                  <th>金額</th>
+                  <th>狀態</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="rc-list-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="receipt-toolbar no-print">
+            <h2>收據預覽</h2>
+            <div class="form-actions" style="margin-top:0">
+              <button type="button" class="btn btn-secondary" id="btn-rc-print" disabled>列印</button>
+              <button type="button" class="btn btn-danger" id="btn-rc-void" disabled>作廢</button>
+            </div>
+          </div>
+          <div id="receipt-preview" class="receipt-paper">
+            <p class="muted" style="text-align:center;padding:2rem 0">開立或點選左側收據以預覽</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI Agent -->
+    <section id="panel-ai-agent" class="panel">
+      <div class="card" style="margin-bottom:1.25rem">
+        <div class="report-header">
+          <div>
+            <h2 style="margin-bottom:0.25rem">AI Agent 解決方案</h2>
+            <p class="hint" style="margin:0">
+              銷量預測 · 採購配送 · 社群評價 · 精準行銷（DeepSeek）
+            </p>
+          </div>
+          <div id="ai-status-badge" class="ai-status">檢查中…</div>
+        </div>
+        <div class="form-grid" style="margin-top:1rem">
+          <div class="field">
+            <label>天氣（選填，會納入預測）</label>
+            <input type="text" id="ai-weather" placeholder="例: 明天大雨、週末炎熱 32°C" />
+          </div>
+          <div class="field">
+            <label>預測天數</label>
+            <input type="number" id="ai-horizon" min="1" max="14" value="7" />
+          </div>
+          <div class="field">
+            <label>節慶 / 檔期主題</label>
+            <input type="text" id="ai-festival" placeholder="例: 母親節、中秋、開業週年" />
+          </div>
+          <div class="field full">
+            <label>補充說明（活動、裝修、附近封路…）</label>
+            <input type="text" id="ai-notes" placeholder="例: 週五有演唱會、隔壁辦公樓加班潮" />
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary" id="btn-ai-forecast">① 精準銷量預測</button>
+          <button type="button" class="btn btn-primary" id="btn-ai-procurement">② 智能採購叫貨</button>
+          <button type="button" class="btn btn-primary" id="btn-ai-delivery">③ 配送最佳化</button>
+          <button type="button" class="btn btn-primary" id="btn-ai-social">④ 社群評價回覆</button>
+          <button type="button" class="btn btn-primary" id="btn-ai-marketing">⑤ 精準行銷優惠券</button>
+          <button type="button" class="btn btn-secondary" id="btn-ai-refresh-inv">重新整理</button>
+        </div>
+        <p class="hint">
+          API Key 請寫在專案根目錄 <code>.env</code> 的 <code>DEEPSEEK_API_KEY</code>。未設定時會用離線規則引擎，仍可試用。
+        </p>
+      </div>
+
+      <div class="stats-grid" id="ai-inv-stats">
+        <div class="stat-card"><div class="label">食材品項</div><div class="value blue" id="ai-inv-count">—</div></div>
+        <div class="stat-card"><div class="label">即期品批數</div><div class="value orange" id="ai-near-count">—</div></div>
+        <div class="stat-card"><div class="label">待回覆評價</div><div class="value" id="ai-rev-pending">—</div></div>
+        <div class="stat-card"><div class="label">會員數</div><div class="value green" id="ai-mem-count">—</div></div>
+        <div class="stat-card"><div class="label">草稿優惠券</div><div class="value accent" id="ai-coupon-count">—</div></div>
+        <div class="stat-card"><div class="label">平均評分</div><div class="value orange" id="ai-avg-rating">—</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>庫存一覽</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>食材</th>
+                  <th>庫存</th>
+                  <th>安全線</th>
+                  <th>最近效期</th>
+                  <th>儲存</th>
+                </tr>
+              </thead>
+              <tbody id="ai-inv-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h2>即期品 / 快過期</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>食材</th>
+                  <th>數量</th>
+                  <th>效期</th>
+                  <th>備註</th>
+                </tr>
+              </thead>
+              <tbody id="ai-near-tbody"></tbody>
+            </table>
+          </div>
+          <div class="section-title">節慶活動</div>
+          <div class="form-grid">
+            <div class="field"><label>日期</label><input type="date" id="ev-date" /></div>
+            <div class="field"><label>名稱</label><input type="text" id="ev-name" placeholder="例: 母親節" /></div>
+            <div class="field">
+              <label>影響</label>
+              <select id="ev-impact">
+                <option value="high">高</option>
+                <option value="medium" selected>中</option>
+                <option value="low">低</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="btn-ev-add">新增活動</button>
+          </div>
+          <div class="table-wrap" style="margin-top:0.75rem">
+            <table>
+              <thead><tr><th>日期</th><th>活動</th><th>影響</th></tr></thead>
+              <tbody id="ai-events-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:1.25rem">
+        <h2>Agent 輸出 <span class="badge" id="ai-result-kind">—</span></h2>
+        <div id="ai-result-summary" class="insight-list"></div>
+        <div id="ai-result-body" class="ai-result-body"></div>
+      </div>
+
+      <div class="card">
+        <h2>採購建議清單</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>優先</th>
+                <th>食材</th>
+                <th>建議量</th>
+                <th>到貨日</th>
+                <th>預估成本</th>
+                <th>原因</th>
+                <th>狀態</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="ai-po-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:1.25rem">
+        <div class="card">
+          <h2>社群評價（Google / Facebook）</h2>
+          <div class="form-grid" style="margin-bottom:0.75rem">
+            <div class="field">
+              <label>平台</label>
+              <select id="rv-platform">
+                <option>Google Maps</option>
+                <option>Facebook</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>作者</label>
+              <input type="text" id="rv-author" placeholder="顧客名稱" />
+            </div>
+            <div class="field">
+              <label>評分 (1–5)</label>
+              <input type="number" id="rv-rating" min="1" max="5" step="0.5" value="5" />
+            </div>
+            <div class="field full">
+              <label>評價內容</label>
+              <input type="text" id="rv-content" placeholder="貼上 Google / FB 評價…" />
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="btn-rv-add">新增評價（模擬監控）</button>
+          </div>
+          <div class="table-wrap" style="margin-top:0.75rem;max-height:360px">
+            <table>
+              <thead>
+                <tr>
+                  <th>平台</th>
+                  <th>作者</th>
+                  <th>★</th>
+                  <th>內容</th>
+                  <th>狀態</th>
+                  <th>AI 回覆草稿</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="ai-reviews-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>會員分群</h2>
+          <div class="table-wrap" style="max-height:420px">
+            <table>
+              <thead>
+                <tr>
+                  <th>會員</th>
+                  <th>分群</th>
+                  <th>消費</th>
+                  <th>次數</th>
+                  <th>最愛</th>
+                  <th>通路</th>
+                  <th>最近到店</th>
+                </tr>
+              </thead>
+              <tbody id="ai-members-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:1.25rem">
+        <div class="card">
+          <h2>個性化優惠券</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>會員</th>
+                  <th>分群</th>
+                  <th>標題</th>
+                  <th>折扣</th>
+                  <th>通路</th>
+                  <th>有效期</th>
+                  <th>狀態</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="ai-coupons-tbody"></tbody>
+            </table>
+          </div>
+          <p class="hint">按「標記已發送」模擬推送到 WhatsApp / Email / SMS（localhost 示範）。</p>
+        </div>
+        <div class="card">
+          <h2>節慶促銷文案庫</h2>
+          <div id="ai-promo-list" class="ai-result-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 產品管理 -->
+    <section id="panel-products" class="panel">
+      <div class="stats-grid" id="product-stats">
+        <div class="stat-card"><div class="label">產品數</div><div class="value blue" id="ps-count">—</div></div>
+        <div class="stat-card"><div class="label">上架中</div><div class="value green" id="ps-active">—</div></div>
+        <div class="stat-card"><div class="label">目錄均價</div><div class="value accent" id="ps-avg-price">—</div></div>
+        <div class="stat-card"><div class="label">平均成本</div><div class="value" id="ps-avg-cost">—</div></div>
+        <div class="stat-card"><div class="label">目錄毛利率</div><div class="value orange" id="ps-margin">—</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2 id="product-form-title">新增產品</h2>
+          <form id="form-product">
+            <input type="hidden" id="product-id" value="" />
+            <div class="form-grid">
+              <div class="field">
+                <label>產品名稱</label>
+                <input type="text" id="product-name" required placeholder="例: Latte" />
+              </div>
+              <div class="field">
+                <label>售價 (HKD)</label>
+                <input type="number" id="product-price" min="0" step="0.1" required placeholder="35" />
+              </div>
+              <div class="field">
+                <label>成本 COGS / 杯 (HKD)</label>
+                <input type="number" id="product-cost" min="0" step="0.1" value="" placeholder="空白=售價×30%" />
+              </div>
+              <div class="field">
+                <label>分類</label>
+                <input type="text" id="product-category" value="咖啡" placeholder="咖啡 / 茶飲 / 周邊" />
+              </div>
+              <div class="field">
+                <label>排序（數字小在前）</label>
+                <input type="number" id="product-sort" value="0" step="1" />
+              </div>
+              <div class="field">
+                <label>狀態</label>
+                <select id="product-active">
+                  <option value="1">上架</option>
+                  <option value="0">下架</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-product-save">新增產品</button>
+              <button type="button" class="btn btn-secondary" id="btn-product-reset">清除 / 新增模式</button>
+            </div>
+            <p class="hint">產品會用於「每日數據 → 依產品輸入」，自動計算營業額與成本。</p>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>產品目錄</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>名稱</th>
+                  <th>分類</th>
+                  <th>售價</th>
+                  <th>成本</th>
+                  <th>毛利</th>
+                  <th>狀態</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="products-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>產品銷售累計 <span class="badge">依日銷明細</span></h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>產品</th>
+                <th>售價</th>
+                <th>累計杯數</th>
+                <th>累計營收</th>
+                <th>累計成本</th>
+                <th>毛利</th>
+              </tr>
+            </thead>
+            <tbody id="product-sales-tbody"></tbody>
+          </table>
+        </div>
+        <p class="hint">只有透過「依產品輸入」儲存的日子才會計入此表；純總量輸入不會拆到各產品。</p>
+      </div>
+    </section>
+
+    <!-- 每日數據輸入 -->
+    <section id="panel-input" class="panel">
+      <div class="card" style="margin-bottom:1.25rem">
+        <h2>依產品輸入銷量 <span class="badge">推薦</span></h2>
+        <div class="form-grid" style="margin-bottom:1rem">
+          <div class="field">
+            <label>日期</label>
+            <input type="date" id="bp-date" required />
+          </div>
+          <div class="field">
+            <label>當日固定成本分攤</label>
+            <input type="number" id="bp-fixed" min="0" step="0.01" value="0" />
+          </div>
+          <div class="field full">
+            <label>備註</label>
+            <input type="text" id="bp-notes" placeholder="例: 雨天 / 活動日" />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>產品</th>
+                <th>售價</th>
+                <th>成本</th>
+                <th>今日杯數</th>
+                <th>小計營收</th>
+                <th>小計成本</th>
+              </tr>
+            </thead>
+            <tbody id="bp-products-tbody"></tbody>
+          </table>
+        </div>
+        <div class="stats-grid" style="margin-top:1rem">
+          <div class="stat-card"><div class="label">總杯數</div><div class="value blue" id="bp-total-cups">0</div></div>
+          <div class="stat-card"><div class="label">總營業額</div><div class="value accent" id="bp-total-rev">0</div></div>
+          <div class="stat-card"><div class="label">總 COGS</div><div class="value" id="bp-total-cogs">0</div></div>
+          <div class="stat-card"><div class="label">毛利</div><div class="value green" id="bp-total-gp">0</div></div>
+          <div class="stat-card"><div class="label">加權均價</div><div class="value orange" id="bp-avg-price">0</div></div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary" id="btn-bp-save">依產品計算並儲存</button>
+          <button type="button" class="btn btn-secondary" id="btn-bp-load">載入當日已存明細</button>
+          <button type="button" class="btn btn-secondary" id="btn-bp-clear">清空杯數</button>
+        </div>
+        <p class="hint">填各產品杯數後會即時加總；儲存會寫入當日總營業數據，並供儀表板 / 預測使用。</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>手動輸入總量 <span class="badge">簡易</span></h2>
+          <form id="form-record">
+            <div class="form-grid">
+              <div class="field">
+                <label>日期</label>
+                <input type="date" name="record_date" id="record_date" required />
+              </div>
+              <div class="field">
+                <label>銷售杯數</label>
+                <input type="number" name="cups" id="cups" min="0" step="1" required placeholder="例: 110" />
+              </div>
+              <div class="field">
+                <label>平均單價 (HKD)</label>
+                <input type="number" name="avg_price" id="avg_price" min="0" step="0.1" placeholder="例: 28" />
+              </div>
+              <div class="field">
+                <label>當日營業額 (可留空自動計算)</label>
+                <input type="number" name="revenue" id="revenue" min="0" step="0.01" placeholder="杯數 × 單價" />
+              </div>
+              <div class="field">
+                <label>變動成本 COGS (HKD)</label>
+                <input type="number" name="cogs" id="cogs" min="0" step="0.01" value="0" />
+              </div>
+              <div class="field">
+                <label>當日固定成本分攤 (可填 0)</label>
+                <input type="number" name="fixed_cost" id="fixed_cost" min="0" step="0.01" value="0" />
+              </div>
+              <div class="field full">
+                <label>備註</label>
+                <input type="text" name="notes" id="notes" placeholder="例: 雨天 / 活動日" />
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">儲存</button>
+              <button type="button" class="btn btn-secondary" id="btn-fill-cogs">依杯數估算 COGS（目錄成本 / 售價30%）</button>
+              <button type="button" class="btn btn-secondary" id="btn-fill-from-catalog">用產品目錄均價</button>
+            </div>
+            <p class="hint">同一日期再儲存會覆蓋舊資料。建議優先使用上方「依產品輸入」。</p>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>歷史紀錄</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th>杯數</th>
+                  <th>單價</th>
+                  <th>營業額</th>
+                  <th>COGS</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="records-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 依歷史預測 -->
+    <section id="panel-history-forecast" class="panel">
+      <div class="card">
+        <h2>依歷史數據預測未來 <span class="badge">趨勢外推</span></h2>
+        <div class="form-grid">
+          <div class="field">
+            <label>預測月數</label>
+            <input type="number" id="hf-months" value="6" min="1" max="36" />
+          </div>
+          <div class="field">
+            <label>備用平均單價</label>
+            <input type="number" id="hf-price" value="35" step="0.1" />
+          </div>
+          <div class="field">
+            <label>每杯 COGS</label>
+            <input type="number" id="hf-cogs" value="10.5" step="0.1" title="Budget：約售價 30%" />
+          </div>
+          <div class="field">
+            <label>月固定成本 (含人事)</label>
+            <input type="number" id="hf-fixed" value="471233" step="100" title="Budget Y1 月營運支出（不含 COGS）" />
+          </div>
+          <div class="field">
+            <label>每月營業天數</label>
+            <input type="number" id="hf-days" value="30" min="1" max="31" />
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" id="btn-history-forecast">執行預測</button>
+        </div>
+        <p class="hint">使用近 30 日日均杯數與線性趨勢，外推未來各月。無數據時使用預設基準。</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>預測營收 / 淨利</h2>
+          <div class="chart-box"><canvas id="chart-hf"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>預測摘要</h2>
+          <div class="insight-list" id="hf-insights"></div>
+          <div class="table-wrap" style="margin-top:1rem">
+            <table>
+              <thead>
+                <tr>
+                  <th>月份+</th>
+                  <th>日均杯</th>
+                  <th>營收</th>
+                  <th>淨利</th>
+                </tr>
+              </thead>
+              <tbody id="hf-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 36 月商業模型 -->
+    <section id="panel-business-model" class="panel">
+      <div class="card">
+        <h2>36 個月營收與回本預估 <span class="badge">Colab 模型</span></h2>
+        <p class="hint" style="margin-bottom:1rem">預設參數已對齊 Budget plan（Newcafe_budget draft_V1.xls），可依實際情況調整後重新計算。</p>
+
+        <div class="section-title">投資與成本</div>
+        <div class="form-grid">
+          <div class="field"><label>初始投資</label><input type="number" id="p-invest" value="2860000" title="Budget 開業投資" /></div>
+          <div class="field"><label>每杯 COGS</label><input type="number" id="p-cogs" value="10.5" step="0.1" title="Budget：約售價 30%" /></div>
+          <div class="field"><label>員工薪資/月</label><input type="number" id="p-staff" value="233000" title="Budget 全職薪金" /></div>
+          <div class="field"><label>每月營業天數</label><input type="number" id="p-days" value="30" /></div>
+          <div class="field"><label>固定成本 Y1</label><input type="number" id="p-fixed1" value="238233" title="Budget 月營運 − 薪金" /></div>
+          <div class="field"><label>固定成本 Y2</label><input type="number" id="p-fixed2" value="250900" /></div>
+          <div class="field"><label>固定成本 Y3</label><input type="number" id="p-fixed3" value="250900" /></div>
+        </div>
+        <p class="hint">預設取自 <code>Newcafe_budget draft_V1.xls</code>：食物飲品成本 30%、Y1 月營運約 47 萬、開業投資 286 萬。</p>
+
+        <div class="section-title params-section">價格策略</div>
+        <div class="form-grid">
+          <div class="field"><label>Y1 前 4 月單價</label><input type="number" id="p-price1e" value="32" /></div>
+          <div class="field"><label>Y1 後 8 月單價</label><input type="number" id="p-price1l" value="34" /></div>
+          <div class="field"><label>Y2 單價</label><input type="number" id="p-price2" value="35" /></div>
+          <div class="field"><label>Y3 單價</label><input type="number" id="p-price3" value="36" /></div>
+        </div>
+
+        <div class="section-title params-section">每日杯數範圍 (min–max)</div>
+        <div class="form-grid">
+          <div class="field"><label>Y1 min</label><input type="number" id="p-c1min" value="500" /></div>
+          <div class="field"><label>Y1 max</label><input type="number" id="p-c1max" value="850" /></div>
+          <div class="field"><label>Y2 min</label><input type="number" id="p-c2min" value="850" /></div>
+          <div class="field"><label>Y2 max</label><input type="number" id="p-c2max" value="1050" /></div>
+          <div class="field"><label>Y3 min</label><input type="number" id="p-c3min" value="900" /></div>
+          <div class="field"><label>Y3 max</label><input type="number" id="p-c3max" value="1100" /></div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" id="btn-base-forecast">計算 36 月預估</button>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="base-stats" style="display:none">
+        <div class="stat-card"><div class="label">回本月份</div><div class="value green" id="b-be">—</div></div>
+        <div class="stat-card"><div class="label">Y1 淨利 (萬)</div><div class="value" id="b-y1">—</div></div>
+        <div class="stat-card"><div class="label">Y2 淨利 (萬)</div><div class="value" id="b-y2">—</div></div>
+        <div class="stat-card"><div class="label">Y3 淨利 (萬)</div><div class="value" id="b-y3">—</div></div>
+        <div class="stat-card"><div class="label">3 年累計淨利 (萬)</div><div class="value accent" id="b-final">—</div></div>
+      </div>
+
+      <div class="card">
+        <h2>每月營業額 vs 累計淨利</h2>
+        <div class="chart-box tall"><canvas id="chart-base"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Monte Carlo -->
+    <section id="panel-monte-carlo" class="panel">
+      <div class="card">
+        <h2>Monte Carlo 多情境模擬 <span class="badge">風險分析</span></h2>
+        <p class="hint" style="margin-bottom:1rem">隨機抽樣杯數與價格波動，估算回本機率、ROI、NPV、IRR。參數沿用上方 36 月模型設定。</p>
+        <div class="form-grid">
+          <div class="field">
+            <label>模擬次數</label>
+            <input type="number" id="mc-n" value="1000" min="100" max="5000" step="100" />
+          </div>
+          <div class="field">
+            <label>價格波動 (±)</label>
+            <input type="number" id="mc-vol" value="0.05" min="0" max="0.5" step="0.01" />
+          </div>
+          <div class="field">
+            <label>年折現率</label>
+            <input type="number" id="mc-discount" value="0.08" min="0" max="0.5" step="0.01" />
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" id="btn-mc">執行模擬</button>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="mc-stats" style="display:none">
+        <div class="stat-card"><div class="label">3 年淨利平均 (萬)</div><div class="value accent" id="mc-mean">—</div></div>
+        <div class="stat-card"><div class="label">中位數 (萬)</div><div class="value" id="mc-med">—</div></div>
+        <div class="stat-card"><div class="label">回本月平均</div><div class="value green" id="mc-be">—</div></div>
+        <div class="stat-card"><div class="label">ROI 平均</div><div class="value blue" id="mc-roi">—</div></div>
+        <div class="stat-card"><div class="label">3 年回本機率</div><div class="value orange" id="mc-pbe">—</div></div>
+        <div class="stat-card"><div class="label">3 年獲利機率</div><div class="value green" id="mc-pprof">—</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>3 年累計淨利分佈 (萬 HKD)</h2>
+          <div class="chart-box"><canvas id="chart-mc"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>風險指標</h2>
+          <div class="insight-list" id="mc-insights"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <script src="/static/a11y.js"></script>
+  <script src="/static/app.js"></script>
+  <script src="/static/manager-service.js"></script>
+  <script src="/static/manager-barrier.js"></script>
+  <!-- 若用 python -m http.server 開 frontend，路徑仍正確 -->
+</body>
+</html>

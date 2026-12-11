@@ -1,0 +1,184 @@
+<header class="header customer-header" role="banner">
+  <div class="logo">
+    <div class="logo-icon" role="img" aria-label="咖啡">☕</div>
+    <div><h1>AI Coffee 顧客點餐</h1><span>選擇咖啡 · 付款 · 無障礙支援</span></div>
+  </div>
+  <app-a11y-toolbar />
+</header>
+
+<main id="main-content" class="container customer-layout">
+  <section class="card" aria-labelledby="menu-title">
+    <h2 id="menu-title">菜單 <span class="badge">點擊、鍵盤或語音</span></h2>
+
+    <div class="voice-order-panel ai-order-panel" role="region" aria-labelledby="voice-order-title">
+      <div class="voice-order-header">
+        <h3 id="voice-order-title">🤖 AI 對話點餐</h3>
+        <div class="ai-order-actions">
+          <button type="button" class="btn btn-primary" [attr.aria-pressed]="a11y.recognizing()" (click)="toggleAiVoice()">
+            {{ a11y.recognizing() && !supListening() ? '⏹ 停止' : '🎤 語音點餐' }}
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="clearChat()">清除對話</button>
+        </div>
+      </div>
+      <p class="hint">用自然語言聊天點餐。例：「我想要兩杯美式少冰」「改成拿鐵」「用八達通、確認下單」。按麥克風說話，或在下方打字。</p>
+      <div class="ai-order-chat" aria-live="polite" aria-relevant="additions">
+        @for (m of chat(); track $index) {
+          <div class="chat-bubble" [class]="'chat-bubble ' + (m.role === 'user' ? 'sender-customer' : 'sender-manager')">
+            <div class="chat-meta">{{ m.role === 'user' ? '我' : 'AI 店員' }}</div>
+            <div class="chat-text">{{ m.text }}</div>
+          </div>
+        }
+      </div>
+      <div class="ai-order-compose">
+        <label class="sr-only" for="ai-order-input">打字跟 AI 說</label>
+        <input type="text" id="ai-order-input" name="aiInput" [(ngModel)]="aiInput" maxlength="500" autocomplete="off"
+               placeholder="打字：兩杯美式少冰，確認下單…" (keydown.enter)="sendAi(aiInput)" />
+        <button type="button" class="btn btn-primary" [disabled]="aiBusy()" (click)="sendAi(aiInput)">{{ aiBusy() ? '思考中…' : '送出' }}</button>
+      </div>
+      <div class="voice-order-transcript" aria-live="polite">
+        @if (transcript()) { {{ transcript() }} } @else { <span class="muted">語音辨識會顯示在這裡</span> }
+      </div>
+      <p class="hint" role="status" aria-live="polite">{{ voiceStatus() }}</p>
+    </div>
+
+    <div class="form-grid" style="margin-bottom:1rem">
+      <div class="field"><label for="cust-name">您的稱呼（可選）</label><input id="cust-name" name="name" [(ngModel)]="name" placeholder="例：小明 / Walk-in" autocomplete="name" /></div>
+      <div class="field"><label for="cust-notes">備註（少冰、外帶…）</label><input id="cust-notes" name="notes" [(ngModel)]="notes" placeholder="可語音或打字" autocomplete="off" /></div>
+      <div class="field">
+        <label for="cust-a11y">無障礙需求（可選）</label>
+        <input id="cust-a11y" name="needs" [(ngModel)]="needs" placeholder="例：視障、需語音確認、行動不便" autocomplete="off" aria-describedby="cust-a11y-hint" />
+        <p id="cust-a11y-hint" class="hint">此資訊會傳給店長，方便提供現場協助。</p>
+      </div>
+    </div>
+
+    <div class="product-grid" role="list" aria-label="可選產品，Tab 選擇後按 Enter 加入購物車">
+      @for (p of products(); track p.id) {
+        <button type="button" class="pos-product" role="listitem" (click)="add(p)"
+                [attr.aria-label]="'加入 ' + p.name + '，分類 ' + (p.category || '咖啡') + '，售價 ' + p.price + ' 元'">
+          <span class="pos-icon" aria-hidden="true" [title]="icon(p).alt">{{ icon(p).emoji }}</span>
+          <span class="pos-name" aria-hidden="true">{{ p.name }}</span>
+          <span class="pos-price" aria-hidden="true">${{ p.price }}</span>
+          <span class="pos-cat" aria-hidden="true">{{ p.category || '咖啡' }}</span>
+        </button>
+      } @empty { <p class="muted" role="status">目前沒有上架產品，請稍後再試。</p> }
+    </div>
+  </section>
+
+  <aside class="card cart-card customer-cart" aria-labelledby="cart-title">
+    <h2 id="cart-title">購物車</h2>
+    <div class="table-wrap cart-table-wrap">
+      <table aria-describedby="cart-title">
+        <thead><tr><th scope="col">品項</th><th scope="col">數量</th><th scope="col">小計</th><th scope="col"><span class="sr-only">操作</span></th></tr></thead>
+        <tbody>
+          @for (l of cart(); track l.product.id) {
+            <tr>
+              <td>{{ l.product.name }}</td>
+              <td>
+                <input type="number" min="1" max="99" style="width:4.5rem" [attr.aria-label]="l.product.name + ' 數量'" [value]="l.quantity"
+                       (change)="setQty(l, +$any($event.target).value)" />
+              </td>
+              <td>${{ l.product.price * l.quantity }}</td>
+              <td><button type="button" class="btn btn-danger" [attr.aria-label]="'移除 ' + l.product.name" (click)="remove(l)">✕</button></td>
+            </tr>
+          } @empty { <tr><td colspan="4" class="muted">尚未選取產品</td></tr> }
+        </tbody>
+      </table>
+    </div>
+    <div class="cart-totals" aria-live="polite" aria-atomic="true">
+      <div class="cart-row total"><span>應付</span><strong>${{ total() }}</strong></div>
+    </div>
+    <div class="field" style="margin-top:.85rem">
+      <label for="cust-pay">付款方式</label>
+      <select id="cust-pay" name="payment" [(ngModel)]="payment">
+        @for (p of payments; track p.value) { <option [value]="p.value">{{ p.label }}</option> }
+      </select>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn btn-primary" [disabled]="placing()" (click)="checkout()">確認付款並下單</button>
+      <button type="button" class="btn btn-secondary" (click)="clear()">清空</button>
+    </div>
+    @if (result(); as o) {
+      <div class="order-result" role="status" aria-live="polite">
+        <div class="order-success">
+          <strong>✅ 付款成功</strong>
+          <div>訂單編號：<code>{{ o.order_no }}</code></div>
+          <div>品項：@for (i of o.items ?? []; track $index) { {{ i.product_name }} × {{ i.quantity }}{{ $last ? '' : '、' }} }</div>
+          <div>合計：${{ o.total }} · {{ o.payment_method }}</div>
+          <div class="sub">狀態：{{ a11y.statusLabel(o.status) }} · 店長端會收到此單</div>
+        </div>
+      </div>
+    }
+  </aside>
+
+  <section class="card full-span" aria-labelledby="my-order-title">
+    <h2 id="my-order-title">我的訂單狀態</h2>
+    <div class="my-orders" aria-live="polite" aria-relevant="additions text">
+      @for (o of myOrders(); track o.id) {
+        <article class="svc-order-card" [class]="'svc-order-card status-' + o.status">
+          <div class="svc-order-head">
+            <div><strong>{{ o.order_no }}</strong> <span class="tag">{{ a11y.statusLabel(o.status) }}</span></div>
+            <div class="svc-order-meta">${{ o.total }}</div>
+          </div>
+          <div class="svc-order-items">@for (i of o.items ?? []; track $index) { {{ i.product_name }} × {{ i.quantity }}{{ $last ? '' : '、' }} }</div>
+          <div class="sub">{{ o.created_at }}</div>
+        </article>
+      } @empty { <p class="muted">下單後會顯示在這裡</p> }
+    </div>
+  </section>
+</main>
+
+<button type="button" class="support-fab" style="bottom:5.5rem" aria-haspopup="dialog" aria-label="WhatsApp 反映問題（AI 客服，非現場爭執）" (click)="waOpen.set(true)">
+  <span aria-hidden="true">💬</span><span>WhatsApp 反映問題</span>
+</button>
+<button type="button" class="support-fab" aria-haspopup="dialog" aria-label="請求店長支援（語音或打字）" (click)="openSupport()">
+  <span aria-hidden="true">🆘</span><span>請求店長支援</span>
+</button>
+
+@if (waOpen()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="wa-title" (click)="$event.target === $event.currentTarget && waOpen.set(false)">
+    <div class="modal-panel support-panel">
+      <div class="modal-header"><h2 id="wa-title">WhatsApp 反映問題</h2><button type="button" class="btn btn-secondary btn-sm" (click)="waOpen.set(false)">關閉</button></div>
+      <p class="hint" style="margin-bottom:.75rem">客訴由 <strong>WhatsApp AI</strong> 處理，無需到櫃檯爭論。</p>
+      <div class="form-grid" style="margin-bottom:.75rem">
+        <div class="field"><label for="wa-name">您的稱呼</label><input id="wa-name" name="waName" [(ngModel)]="waName" placeholder="例：陳小姐" /></div>
+        <div class="field"><label for="wa-phone">電話（選填）</label><input id="wa-phone" name="waPhone" [(ngModel)]="waPhone" placeholder="+852…" /></div>
+      </div>
+      <div class="field"><label for="wa-msg">想反映的問題</label><textarea id="wa-msg" name="waMsg" rows="3" [(ngModel)]="waMsg" placeholder="例：等候太久、溫度不對、訂單有誤…"></textarea></div>
+      <div class="form-actions"><button type="button" class="btn btn-primary" [disabled]="waBusy()" (click)="sendComplaint()">傳送給 AI 客服</button></div>
+      @if (waReply()) { <div class="order-result" role="status" aria-live="polite" style="margin-top:.85rem"><strong>AI 客服回覆</strong><p>{{ waReply() }}</p></div> }
+    </div>
+  </div>
+}
+
+@if (supportOpen()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sup-title" (click)="$event.target === $event.currentTarget && closeSupport()">
+    <div class="modal-panel support-panel">
+      <div class="modal-header"><h2 id="sup-title">店長支援（語音／打字）</h2><button type="button" class="btn btn-secondary btn-sm" aria-label="關閉支援視窗" (click)="closeSupport()">關閉</button></div>
+      <p class="hint" style="margin-bottom:.75rem">可用<strong>打字</strong>或<strong>語音</strong>告訴店長您的需要。按 Escape 可關閉此視窗。</p>
+      <div class="form-grid" style="margin-bottom:.75rem">
+        <div class="field"><label for="sup-mode">偏好方式</label>
+          <select id="sup-mode" name="supMode" [(ngModel)]="supMode"><option value="either">語音或打字都可以</option><option value="voice">偏好語音</option><option value="text">偏好打字</option></select></div>
+        <div class="field"><label for="sup-subject">主題</label><input id="sup-subject" name="supSubject" [(ngModel)]="supSubject" /></div>
+      </div>
+      <div class="support-chat" aria-live="polite" aria-label="支援對話紀錄">
+        @for (m of supSession()?.messages ?? []; track $index) {
+          <div class="chat-bubble" [class]="'chat-bubble sender-' + m.sender">
+            <div class="chat-meta">{{ m.mode === 'voice' ? '🎤' : '💬' }} {{ who(m.sender) }} · {{ time(m.created_at) }}</div>
+            <div class="chat-text">{{ m.content }}</div>
+          </div>
+        } @empty { <p class="muted">輸入訊息或按麥克風，開始請求支援。</p> }
+      </div>
+      <div class="support-compose">
+        <label class="sr-only" for="sup-input">輸入訊息</label>
+        <textarea id="sup-input" name="supInput" rows="2" [(ngModel)]="supInput" placeholder="輸入訊息，或按麥克風說話…"
+                  (keydown.enter)="$event.preventDefault(); sendSupport(supInput)"></textarea>
+        <div class="support-compose-actions">
+          <button type="button" class="btn btn-secondary" [attr.aria-pressed]="supListening()" (click)="toggleSupVoice()">{{ supListening() ? '⏹ 停止' : '🎤 語音輸入' }}</button>
+          <button type="button" class="btn btn-primary" (click)="sendSupport(supInput)">送出</button>
+          @if (supSession()?.status === 'closed') { <button type="button" class="btn btn-secondary" (click)="newSupport()">開始新對話</button> }
+        </div>
+      </div>
+      <p class="hint" aria-live="polite" role="status">{{ supStatus() }}</p>
+    </div>
+  </div>
+}

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# 停止 Frontend (port 3000)
+PORT="${FE_PORT:-3000}"
+PIDS=$(lsof -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null || true)
+if [ -z "$PIDS" ]; then
+  echo "Frontend (port $PORT) 沒有在跑"
+  exit 0
+fi
+echo "停止 Frontend PID: $PIDS"
+kill $PIDS 2>/dev/null || true
+sleep 0.5
+PIDS=$(lsof -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null || true)
+if [ -n "$PIDS" ]; then
+  kill -9 $PIDS 2>/dev/null || true
+fi
+echo "✅ Frontend 已停止"

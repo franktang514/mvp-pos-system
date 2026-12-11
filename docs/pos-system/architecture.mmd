@@ -1,0 +1,38 @@
+flowchart TB
+  subgraph CUSTOMER["Customer side"]
+    CUSR[Customer]
+    WEB["Web / QR ordering app"]
+    CUSR -->|browse, pay, order| WEB
+  end
+  subgraph STAFF["Staff side — accessibility-first"]
+    STAFFU[Store lead / operator]
+    POS["Accessible POS  [SYSTEM OF RECORD]<br/>Voice I/O · Text mirror · Task cards"]
+    BOARD["Staff task board"]
+    STAFFU <-->|voice / touch / confirm| POS
+    POS --- BOARD
+  end
+  subgraph INTEG["Integration"]
+    MW["Middleware / API gateway"]
+  end
+  subgraph AI["Intelligence"]
+    ORCH["Robotic AI orchestration"]
+  end
+  subgraph MACHINE["Execution"]
+    CM["Coffee machine / controller"]
+  end
+  subgraph DATA["Data"]
+    DB[("Operational DB")]
+    AN["Analytics / monitoring"]
+  end
+  WEB -->|structured order| POS
+  POS -->|OrderConfirmed| MW
+  MW -->|job| ORCH
+  ORCH -->|dispatch| MW
+  MW -->|start/control| CM
+  CM -->|status events| MW
+  MW -->|normalised status| POS
+  POS -->|UI update| BOARD
+  POS --> DB
+  MW --> DB
+  DB --> AN
+  AN -.->|dashboards| STAFFU

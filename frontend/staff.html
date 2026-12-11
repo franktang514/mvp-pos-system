@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>AI Coffee — 員工平板 · 紅綠燈排單</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="/static/api_base.js"></script>
+  <script>
+    window.API_BASE = window.API_BASE || "http://127.0.0.1:8000";
+  </script>
+</head>
+<body class="staff-body">
+  <a class="skip-link" href="#staff-main">跳到任務</a>
+
+  <header class="staff-header" role="banner">
+    <div class="staff-header-left">
+      <div class="logo-icon" role="img" aria-label="咖啡">☕</div>
+      <div>
+        <h1>紅綠燈排單</h1>
+        <p class="staff-tagline">看顏色 · 按數字 · 不用記食譜</p>
+      </div>
+    </div>
+    <div class="staff-header-actions">
+      <div class="staff-counts" id="staff-counts" aria-live="polite">
+        <span class="staff-count red" id="cnt-red">紅 0</span>
+        <span class="staff-count yellow" id="cnt-yellow">黃 0</span>
+        <span class="staff-count green" id="cnt-green">綠 0</span>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-staff-refresh">重新整理</button>
+      <a class="btn btn-secondary btn-sm" href="/index.html">回入口</a>
+    </div>
+  </header>
+
+  <div class="staff-legend" role="note">
+    <span><strong class="light-red">🔴 紅</strong> 第 1 杯且急（立刻做）</span>
+    <span><strong class="light-yellow">🟡 黃</strong> 第 2～4 杯（接著做）</span>
+    <span><strong class="light-green">🟢 綠</strong> 現在做／更後面排隊</span>
+    <span class="staff-barrier-pill">🛡️ 客訴由 WhatsApp AI · 你不用面對爭執</span>
+  </div>
+
+  <main id="staff-main" class="staff-main">
+    <section class="staff-focus-wrap" aria-labelledby="focus-title">
+      <h2 id="focus-title" class="sr-only">現在這一杯</h2>
+      <div id="staff-focus" class="staff-focus empty">
+        <p class="staff-empty-msg">目前沒有要做的咖啡<br />休息一下 ☕</p>
+      </div>
+    </section>
+
+    <section class="staff-queue-wrap" aria-labelledby="queue-title">
+      <h2 id="queue-title">接下來</h2>
+      <div id="staff-queue" class="staff-queue" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="staff-footer">
+    <p>AI 已排好優先次序 · 只需跟著顏色指示操作全自動咖啡機</p>
+    <p id="staff-updated" class="muted" aria-live="polite"></p>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <script src="/static/a11y.js"></script>
+  <script src="/static/staff.js"></script>
+</body>
+</html>

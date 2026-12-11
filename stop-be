@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# 停止 Backend (port 8000)
+PORT="${BE_PORT:-8000}"
+PIDS=$(lsof -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null || true)
+if [ -z "$PIDS" ]; then
+  echo "Backend (port $PORT) 沒有在跑"
+  exit 0
+fi
+echo "停止 Backend PID: $PIDS"
+kill $PIDS 2>/dev/null || true
+sleep 0.5
+# 若還在就強制
+PIDS=$(lsof -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null || true)
+if [ -n "$PIDS" ]; then
+  kill -9 $PIDS 2>/dev/null || true
+fi
+echo "✅ Backend 已停止"

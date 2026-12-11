@@ -1,0 +1,192 @@
+<header class="header" role="banner">
+  <div class="logo">
+    <div class="logo-icon" role="img" aria-label="咖啡">☕</div>
+    <div><h1>AI Coffee 店長營運中心</h1><span>現場服務 · 機器與佇列 · 產品</span></div>
+  </div>
+  <div class="header-actions"><app-a11y-toolbar /></div>
+  <nav class="tabs" role="tablist" aria-label="店長功能分頁">
+    @for (t of tabs; track t.id) {
+      <button type="button" class="tab" role="tab" [class.active]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="setTab(t.id)">{{ t.label }}</button>
+    }
+  </nav>
+</header>
+
+<main id="main-content" class="container">
+
+@if (tab() === 'service') {
+  <section class="panel active" aria-labelledby="service-title">
+    <div class="card" style="margin-bottom:1.25rem">
+      <h2 id="service-title" style="margin-bottom:.25rem">現場服務 · 無障礙中心</h2>
+      <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="auto" [(ngModel)]="autoAnnounce" /> 新訂單自動語音播報</label>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="label">待處理訂單</div><div class="value blue">{{ activeCount() }}</div></div>
+      <div class="stat-card"><div class="label">製作中</div><div class="value orange">{{ stats().preparing ?? 0 }}</div></div>
+      <div class="stat-card"><div class="label">可取餐</div><div class="value green">{{ stats().ready ?? 0 }}</div></div>
+      <div class="stat-card"><div class="label">今日顧客單</div><div class="value">{{ stats().today_count ?? 0 }}</div></div>
+      <div class="stat-card"><div class="label">今日線上營收</div><div class="value accent">${{ stats().today_revenue ?? 0 }}</div></div>
+      <div class="stat-card"><div class="label">開放支援</div><div class="value orange">{{ stats().open_support ?? 0 }}</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>顧客訂單 <span class="badge">即時</span></h2>
+        <div class="svc-orders" aria-live="polite">
+          @for (o of orders(); track o.id) {
+            <article class="svc-order-card" [class]="'svc-order-card status-' + o.status">
+              <div class="svc-order-head">
+                <div><strong>{{ o.order_no }}</strong> <span class="tag">{{ a11y.statusLabel(o.status) }}</span></div>
+                <div class="svc-order-meta">${{ o.total }} · {{ o.payment_method || '—' }}</div>
+              </div>
+              <div class="svc-order-customer">{{ o.customer_name || '顧客' }}</div>
+              <div class="svc-order-items">@for (i of o.items ?? []; track $index) { {{ i.product_name }} × {{ i.quantity }}{{ $last ? '' : '、' }} }</div>
+              @if (o.notes) { <div class="sub">備註：{{ o.notes }}</div> }
+              @if (o.accessibility_needs) { <div class="a11y-flag">♿ {{ o.accessibility_needs }}</div> }
+              <div class="svc-order-actions">
+                <button type="button" class="btn btn-secondary btn-sm" (click)="speakOrder(o)">🔊 再播報</button>
+                @for (a of actions(o); track a.status) {
+                  <button type="button" class="btn" [class.btn-primary]="!a.danger" [class.btn-sm]="!a.danger" [class.btn-danger]="a.danger" (click)="setStatus(o, a.status)">{{ a.label }}</button>
+                }
+              </div>
+            </article>
+          } @empty { <p class="muted">目前沒有進行中的顧客訂單</p> }
+        </div>
+        <p class="hint">新訂單會語音朗讀品項；可按狀態按鈕推進：已付款 → 製作中 → 可取餐 → 完成。</p>
+      </div>
+
+      <div class="card">
+        <h2>店長支援台 <span class="badge">語音 / 打字</span></h2>
+        <div class="support-desk">
+          <div class="support-session-list" aria-label="支援對話列表">
+            @for (s of sessions(); track s.id) {
+              <button type="button" class="svc-session-item" [class.active]="selected()?.id === s.id" (click)="openSession(s.id, false)">
+                <div class="svc-session-top"><strong>{{ s.customer_name || '顧客' }}</strong><span class="sub">{{ s.preferred_mode || 'text' }}</span></div>
+                <div class="sub">{{ s.subject }}</div>
+                <div class="svc-session-preview">{{ s.last_message ? (s.last_message.content || '').slice(0, 48) : '尚無訊息' }}</div>
+              </button>
+            } @empty { <p class="muted" style="padding:.75rem">暫無開放支援</p> }
+          </div>
+          <div class="support-desk-main">
+            <div class="support-chat" aria-live="polite">
+              @for (m of selected()?.messages ?? []; track $index) {
+                <div class="chat-bubble" [class]="'chat-bubble sender-' + m.sender">
+                  <div class="chat-meta">{{ m.mode === 'voice' ? '🎤' : '💬' }} {{ who(m.sender) }} · {{ time(m.created_at) }}</div>
+                  <div class="chat-text">{{ m.content }}</div>
+                </div>
+              } @empty { <p class="muted">選擇左側對話，或以語音／打字回覆顧客</p> }
+            </div>
+            <div class="support-compose">
+              <label class="sr-only" for="svc-reply">回覆顧客</label>
+              <textarea id="svc-reply" name="reply" rows="2" [(ngModel)]="reply" [disabled]="!selected() || selected()?.status !== 'open'"
+                        placeholder="輸入回覆，或按麥克風說話…" (keydown.enter)="$event.preventDefault(); sendReply(reply)"></textarea>
+              <div class="support-compose-actions">
+                <button type="button" class="btn btn-secondary" [disabled]="!selected()" (click)="toggleVoice()">{{ listening() ? '⏹ 停止' : '🎤 語音回覆' }}</button>
+                <button type="button" class="btn btn-primary" [disabled]="!selected()" (click)="sendReply(reply)">送出</button>
+                <button type="button" class="btn btn-secondary" [disabled]="!selected()" (click)="closeSession()">結束對話</button>
+              </div>
+            </div>
+            <p class="hint" aria-live="polite">{{ chatStatus() }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+}
+
+@if (tab() === 'machine') {
+  <section class="panel active" aria-labelledby="machine-title">
+    <div class="card" style="margin-bottom:1.25rem">
+      <h2 id="machine-title">機器與佇列控制</h2>
+      <p>
+        佇列狀態：
+        <strong [style.color]="held() ? '#d9534f' : '#3fa55b'">{{ held() ? '⛔ 已暫停' : '▶ 運行中' }}</strong>
+        · 連續錯誤：{{ errorStreak() }}（達 3 次會自動暫停）
+      </p>
+      <div class="form-actions">
+        <button type="button" class="btn btn-danger" [disabled]="held()" (click)="hold()">暫停佇列</button>
+        <button type="button" class="btn btn-primary" [disabled]="!held()" (click)="resume()">恢復並派下一單</button>
+        <button type="button" class="btn btn-secondary" (click)="loadMachine()">重新整理</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>待處理任務卡 <span class="badge">{{ cards().length }}</span></h2>
+        @for (c of cards(); track c.id) {
+          <article class="svc-order-card">
+            <div class="svc-order-head"><strong>{{ c.title }}</strong><span class="tag">{{ c.card_type }}</span></div>
+            @if (steps(c).length) { <ol style="margin:.4rem 0 .6rem 1.2rem">@for (s of steps(c); track $index) { <li>{{ s }}</li> }</ol> }
+            <button type="button" class="btn btn-primary btn-sm" (click)="completeCard(c)">標記已處理</button>
+          </article>
+        } @empty { <p class="muted">沒有待處理任務</p> }
+      </div>
+
+      <div class="card">
+        <h2>機器工作 <span class="badge">最近 20 筆</span></h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Job</th><th>訂單</th><th>狀態</th><th>建立</th></tr></thead>
+          <tbody>
+            @for (j of jobs(); track j.id) {
+              <tr><td><code>{{ j.id }}</code></td><td>{{ j.order_id }}</td><td>{{ j.status }}</td><td>{{ j.created_at }}</td></tr>
+            } @empty { <tr><td colspan="4" class="muted">尚無工作</td></tr> }
+          </tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:1.25rem">
+      <h2>事件記錄 <span class="badge">最近 20 筆</span></h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>時間</th><th>類型</th><th>內容</th></tr></thead>
+        <tbody>
+          @for (e of events(); track e.id) {
+            <tr><td>{{ e.created_at }}</td><td>{{ e.event_type || e.type }}</td><td><code>{{ json(e.payload) }}</code></td></tr>
+          } @empty { <tr><td colspan="3" class="muted">尚無事件</td></tr> }
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+}
+
+@if (tab() === 'products') {
+  <section class="panel active" aria-labelledby="prod-title">
+    <div class="grid-2">
+      <div class="card">
+        <h2 id="prod-title">{{ editingId ? '編輯產品' : '新增產品' }}</h2>
+        <div class="form-grid">
+          <div class="field"><label for="p-name">名稱</label><input id="p-name" name="pname" [(ngModel)]="form.name" /></div>
+          <div class="field"><label for="p-cat">分類</label><input id="p-cat" name="pcat" [(ngModel)]="form.category" /></div>
+          <div class="field"><label for="p-price">售價</label><input id="p-price" name="pprice" type="number" min="0" step="0.5" [(ngModel)]="form.price" /></div>
+          <div class="field"><label for="p-cost">成本（留空自動估算）</label><input id="p-cost" name="pcost" type="number" min="0" step="0.5" [(ngModel)]="form.cost" /></div>
+          <div class="field"><label for="p-sort">排序</label><input id="p-sort" name="psort" type="number" [(ngModel)]="form.sort_order" /></div>
+          <div class="field"><label><input type="checkbox" name="pact" [(ngModel)]="form.is_active" /> 上架</label></div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary" (click)="saveProduct()">{{ editingId ? '儲存變更' : '新增' }}</button>
+          @if (editingId) { <button type="button" class="btn btn-secondary" (click)="resetForm()">取消編輯</button> }
+        </div>
+      </div>
+      <div class="card">
+        <h2>產品目錄</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>名稱</th><th>分類</th><th>售價</th><th>成本</th><th>毛利</th><th>狀態</th><th></th></tr></thead>
+          <tbody>
+            @for (p of products(); track p.id) {
+              <tr>
+                <td>{{ p.name }}</td><td>{{ p.category }}</td><td>${{ p.price }}</td>
+                <td>{{ p.cost ?? '—' }}</td><td>{{ margin(p) ?? '—' }}</td>
+                <td>{{ p.is_active ? '上架' : '下架' }}</td>
+                <td>
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="edit(p)">編輯</button>
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="toggleActive(p)">{{ p.is_active ? '下架' : '上架' }}</button>
+                  <button type="button" class="btn btn-danger" (click)="deleteProduct(p)">刪除</button>
+                </td>
+              </tr>
+            } @empty { <tr><td colspan="7" class="muted">尚無產品</td></tr> }
+          </tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+}
+</main>

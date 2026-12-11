@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Coffee — 選擇入口</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <style>
+    .portal-body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1.25rem 3rem;
+    }
+    .portal-hero {
+      text-align: center;
+      margin-bottom: 2.5rem;
+      max-width: 560px;
+    }
+    .portal-hero .logo-icon {
+      width: 64px;
+      height: 64px;
+      font-size: 2rem;
+      margin: 0 auto 1rem;
+    }
+    .portal-hero h1 {
+      font-size: 1.85rem;
+      margin-bottom: 0.5rem;
+    }
+    .portal-hero p {
+      color: var(--text-muted);
+      font-size: 1rem;
+      line-height: 1.6;
+    }
+    .portal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.25rem;
+      width: 100%;
+      max-width: 960px;
+    }
+    .portal-card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.75rem 1.5rem;
+      box-shadow: var(--shadow);
+      transition: border-color 0.15s, transform 0.15s, background 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+    .portal-card:hover,
+    .portal-card:focus-visible {
+      border-color: var(--accent);
+      background: var(--bg-elevated);
+      transform: translateY(-3px);
+      outline: none;
+    }
+    .portal-card:focus-visible {
+      box-shadow: 0 0 0 3px rgba(196, 165, 116, 0.45);
+    }
+    .portal-emoji {
+      font-size: 2.4rem;
+      margin-bottom: 0.75rem;
+    }
+    .portal-card h2 {
+      font-size: 1.25rem;
+      margin-bottom: 0.45rem;
+      color: var(--accent);
+    }
+    .portal-card p {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      line-height: 1.55;
+    }
+    .portal-card ul {
+      margin: 0.85rem 0 0;
+      padding-left: 1.1rem;
+      color: var(--text);
+      font-size: 0.85rem;
+      line-height: 1.55;
+    }
+    .portal-a11y {
+      margin-top: 2rem;
+      max-width: 720px;
+      width: 100%;
+      text-align: left;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.15rem 1.25rem;
+    }
+    .portal-a11y strong {
+      color: var(--accent);
+    }
+    .portal-a11y h2 {
+      font-size: 1rem;
+      color: var(--accent);
+      margin-bottom: 0.5rem;
+    }
+    .portal-a11y ul {
+      margin: 0.5rem 0 0 1.1rem;
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+    .portal-a11y li {
+      margin-bottom: 0.4rem;
+    }
+    .portal-toolbar {
+      margin-bottom: 1.25rem;
+    }
+  </style>
+  <script src="/static/api_base.js"></script>
+</head>
+<body class="portal-body">
+  <a class="skip-link" href="#portal-nav">跳到入口選擇</a>
+
+  <div class="portal-hero">
+    <div class="logo-icon" role="img" aria-label="AI Coffee 咖啡圖示">☕</div>
+    <h1>AI Coffee</h1>
+    <p>歡迎使用無障礙咖啡服務。顧客 WebApp 點餐；員工用紅綠燈平板做咖啡；客訴由 WhatsApp AI 擋下衝突；店長掌握營運與屏障。</p>
+  </div>
+
+  <div class="portal-toolbar a11y-toolbar" role="toolbar" aria-label="無障礙設定">
+    <span class="a11y-toolbar-label">無障礙</span>
+    <div class="a11y-font-group" role="group" aria-label="字體大小">
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-a11y-font-dec" aria-label="縮小字體">A−</button>
+      <span id="a11y-font-label" aria-live="polite">100%</span>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-a11y-font-inc" aria-label="放大字體">A+</button>
+    </div>
+    <button type="button" class="btn btn-secondary btn-sm" id="btn-a11y-contrast" aria-pressed="false">
+      高對比：關
+    </button>
+  </div>
+
+  <div class="portal-grid" id="portal-nav" role="navigation" aria-label="選擇入口">
+    <a class="portal-card" href="/customer.html" aria-label="進入顧客端：點餐、付款、請求店長支援">
+      <div class="portal-emoji" role="img" aria-label="購物車圖示">🛒</div>
+      <h2>顧客端</h2>
+      <p>自助點餐、結帳付款，並可用語音或打字請店長協助。</p>
+      <ul>
+        <li>瀏覽菜單、加入購物車</li>
+        <li>選擇付款方式完成訂單</li>
+        <li>語音／打字請求店長支援</li>
+        <li>讀屏、高對比、字體放大</li>
+      </ul>
+    </a>
+
+    <a class="portal-card staff-portal" href="/staff.html" aria-label="進入員工平板：紅綠燈排單">
+      <div class="portal-emoji" role="img" aria-label="紅綠燈圖示">🚦</div>
+      <h2>員工平板</h2>
+      <p>認知減負：AI 排好紅／黃／綠，只需按全自動咖啡機數字鍵。</p>
+      <ul>
+        <li>紅＝立刻做 · 黃＝接著做 · 綠＝現在／排隊</li>
+        <li>大數字按鍵，不必記食譜</li>
+        <li>客訴由 WhatsApp AI，無需面對衝突</li>
+      </ul>
+    </a>
+
+    <a class="portal-card" href="/manager.html" aria-label="進入店長端：營運中心與現場服務">
+      <div class="portal-emoji" role="img" aria-label="圖表圖示">📊</div>
+      <h2>店長端</h2>
+      <p>查看顧客點單、語音播報新單，並以語音／文字回覆支援請求。</p>
+      <ul>
+        <li>即時顧客訂單與狀態</li>
+        <li>防衝突屏障 · WhatsApp AI 客訴</li>
+        <li>營運儀表板、POS、AI Agent</li>
+      </ul>
+    </a>
+  </div>
+
+  <section class="portal-a11y" aria-labelledby="portal-a11y-title">
+    <h2 id="portal-a11y-title">WCAG 無障礙（網頁內容無障礙指南）</h2>
+    <p>
+      本系統依循國際 WCAG 精神設計點餐介面，確保與智慧型手機內建輔助功能相容
+     （參考 Uber Eats、Foodpanda、inline、Ocard 等常見做法）。
+    </p>
+    <ul>
+      <li>
+        <strong>讀屏軟體友善：</strong>
+        完整 Alt 替代文字與 ARIA 標籤。視障用戶可使用 iOS VoiceOver 或 Android TalkBack，
+        流暢聽取菜單、選擇份量並送出訂單。
+      </li>
+      <li>
+        <strong>高對比與字體縮放：</strong>
+        支援瀏覽器／系統級字體放大，並提供介面內 A+／A− 與高對比模式；
+        色彩對比目標至少 4.5:1，方便低視能或高齡顧客閱讀。
+      </li>
+      <li>
+        <strong>鍵盤與單指導航：</strong>
+        全鍵盤操作（Tab 切換、Enter 確認、方向鍵瀏覽菜單），不需依賴滑鼠精準點擊。
+      </li>
+    </ul>
+    <p style="margin-top:0.75rem;font-size:0.82rem">
+      另支援瀏覽器語音辨識與語音朗讀（建議 Chrome / Edge，並允許麥克風權限）。
+    </p>
+  </section>
+
+  <section class="cognitive-section" aria-labelledby="cognitive-title">
+    <h2 id="cognitive-title">認知減負 · 智障／自閉症友善設計</h2>
+    <ul>
+      <li>
+        <strong>紅綠燈排單系統：</strong>
+        AI 在背景算好時間與優先次序，轉成平板上的紅、黃、綠色塊。
+        員工不必記食譜、不必自己排次序，只需跟著顏色指示按全自動咖啡機。
+      </li>
+      <li>
+        <strong>防衝突屏障：</strong>
+        所有點單透過 WebApp；客訴由 WhatsApp AI 處理，
+        阻絕現場最害怕的「突發社交衝突」。
+      </li>
+    </ul>
+  </section>
+  <script src="/static/a11y.js"></script>
+</body>
+</html>
