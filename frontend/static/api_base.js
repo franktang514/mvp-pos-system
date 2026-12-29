@@ -5,14 +5,19 @@
  *  1. ?api=http://host:port  (also persisted to localStorage)
  *  2. localStorage key `ai_coffee_api_base`
  *  3. window.API_BASE if already set by page
- *  4. default http://127.0.0.1:8000
+ *  4. default: http://127.0.0.1:8000 for local split dev, else same origin (Vercel)
  *
  * Include BEFORE app/customer/staff scripts:
  *   <script src="/static/api_base.js"></script>
  */
 (function () {
   var STORAGE_KEY = "ai_coffee_api_base";
-  var DEFAULT_BASE = "http://127.0.0.1:8000";
+  // Local dev (./fe on :3000 + ./be on :8000) talks to the separate backend;
+  // deployed builds serve the API from the same origin (Vercel Function).
+  var LOCAL_HOSTS = { "127.0.0.1": 1, localhost: 1 };
+  var isLocalSplitDev =
+    LOCAL_HOSTS[window.location.hostname] && window.location.port !== "8000";
+  var DEFAULT_BASE = isLocalSplitDev ? "http://127.0.0.1:8000" : window.location.origin;
 
   function normalize(url) {
     if (!url) return "";
