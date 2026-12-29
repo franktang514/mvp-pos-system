@@ -10,6 +10,7 @@ AI Agent：DeepSeek 驅動
 from __future__ import annotations
 
 import json
+import logging
 import re
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -18,6 +19,8 @@ from openai import OpenAI
 
 from app import config
 from app import database as db
+
+logger = logging.getLogger("ai_coffee.ai_agent")
 
 
 def _client() -> OpenAI | None:
@@ -75,6 +78,292 @@ def chat_messages_json(
         "generated_at": datetime.now().isoformat(timespec="seconds"),
     }
     return result
+
+
+MENU_RECOMMENDATION_SYSTEM = """你是咖啡店的智能菜單推薦員，使用簡潔、自然的繁體中文。
+依顧客目前購物車、口味備註及菜單推薦最多 3 項尚未加入購物車的商品。
+只能推薦提供的菜單品項，不能虛構折扣、成分、功效或過敏資訊。
+每項推薦理由簡短且具體；若資訊不足，依菜單品項作一般搭配推薦。
+只輸出 JSON，不要 markdown，格式如下：
+{
+  "title": "為你推薦",
+  "summary": "簡短總結",
+  "recommendations": [
+    {"product_id": 1, "reason": "推薦理由", "suggested_quantity": 1}
+  ]
+}
+"""
+
+
+def _fallback_menu_recommendations(
+    products: list[dict[str, Any]],
+    cart_ids: set[int],
+) -> dict[str, Any]:
+    candidates = [p for p in products if int(p["id"]) not in cart_ids]
+    candidates.sort(key=lambda p: (int(p.get("sort_order") or 0), int(p["id"])))
+    return {
+        "title": "今日人氣推薦",
+        "summary": "先為你挑選幾款店內商品，看看有沒有喜歡的。",
+        "recommendations": [
+            {
+                "product_id": int(p["id"]),
+                "name": p.get("name"),
+                "price": p.get("price"),
+                "category": p.get("category"),
+                "reason": "店內精選，歡迎試試。",
+                "suggested_quantity": 1,
+            }
+            for p in candidates[:3]
+        ],
+        "fallback": True,
+        "_meta": {"provider": "local", "model": "rule-engine"},
+    }
+
+
+def run_menu_recommendations(
+    *,
+    cart: list[dict[str, Any]] | None = None,
+    preferences: str = "",
+    products: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Recommend available menu items using DeepSeek, with a deterministic fallback."""
+    products = products if products is not None else db.list_products(active_only=True)
+    cart = cart or []
+    cart_ids: set[int] = set()
+    for item in cart:
+        try:
+            cart_ids.add(int(item.get("product_id")))
+        except (TypeError, ValueError):
+            continue
+
+    if not products:
+        return {
+            "title": "今日暫無推薦",
+            "summary": "目前沒有上架商品。",
+            "recommendations": [],
+            "fallback": True,
+            "_meta": {"provider": "local", "model": "rule-engine"},
+        }
+
+    valid_products = {int(p["id"]): p for p in products if p.get("id") is not None}
+    menu = [
+        {
+            "id": product_id,
+            "name": str(p.get("name") or ""),
+            "price": p.get("price"),
+            "category": p.get("category") or "",
+        }
+        for product_id, p in valid_products.items()
+    ]
+    cart_context = []
+    for item in cart:
+        try:
+            product_id = int(item.get("product_id"))
+            quantity = int(item.get("quantity") or 1)
+        except (TypeError, ValueError):
+            continue
+        product = valid_products.get(product_id)
+        if product:
+            cart_context.append(
+                {
+                    "name": str(product.get("name") or ""),
+                    "quantity": max(1, min(20, quantity)),
+                }
+            )
+    context = {
+        "menu": menu,
+        "cart": cart_context,
+        "preferences": str(preferences or "").strip()[:200],
+    }
+
+    try:
+        result = chat_json(
+            MENU_RECOMMENDATION_SYSTEM,
+            json.dumps(context, ensure_ascii=False),
+            temperature=0.4,
+        )
+    except Exception:
+        logger.exception("DeepSeek menu recommendation failed; using local fallback")
+        return _fallback_menu_recommendations(products, cart_ids)
+
+    recommendations = []
+    raw_recommendations = result.get("recommendations")
+    if isinstance(raw_recommendations, list):
+        for item in raw_recommendations:
+            if not isinstance(item, dict):
+                continue
+            try:
+                product_id = int(item.get("product_id"))
+            except (TypeError, ValueError):
+                continue
+            if product_id not in valid_products or product_id in cart_ids:
+                continue
+            product = valid_products[product_id]
+            try:
+                quantity = int(item.get("suggested_quantity") or 1)
+            except (TypeError, ValueError):
+                quantity = 1
+            recommendations.append(
+                {
+                    "product_id": product_id,
+                    "name": product.get("name"),
+                    "price": product.get("price"),
+                    "category": product.get("category"),
+                    "reason": str(item.get("reason") or "店內精選，歡迎試試。")[:120],
+                    "suggested_quantity": max(1, min(3, quantity)),
+                }
+            )
+            if len(recommendations) == 3:
+                break
+
+    if not recommendations:
+        logger.warning("DeepSeek returned no valid menu recommendations; using local fallback")
+        return _fallback_menu_recommendations(products, cart_ids)
+
+    return {
+        "title": str(result.get("title") or "為你推薦")[:60],
+        "summary": str(result.get("summary") or "依照你的選擇，看看這幾款推薦。")[:200],
+        "recommendations": recommendations,
+        "fallback": False,
+        "_meta": result.get("_meta") or {
+            "provider": "deepseek",
+            "model": config.DEEPSEEK_MODEL,
+        },
+    }
+
+
+PERFORMANCE_SUMMARY_SYSTEM = """你是咖啡店營運分析員。根據提供的今日 POS 數據，寫一份給店長看的繁體中文成效摘要。
+數據可能是營業日尚未結束的即時數字。只分析提供的數據，不要編造營收、目標、原因或保證。
+沒有銷售數據時要明確說明，不要把零數據推斷為營運失敗。
+只輸出 JSON：
+{
+  "summary": "一至兩句今日成效摘要",
+  "highlights": ["最多三項有數據支持的觀察"],
+  "actions": ["最多三項具體、可執行的營運建議"]
+}
+"""
+
+
+def _performance_summary_fallback(report: dict[str, Any]) -> dict[str, Any]:
+    summary = report.get("summary") or {}
+    revenue = float(summary.get("revenue") or 0)
+    cups = int(summary.get("cups") or 0)
+    receipts = int(summary.get("paid_count") or 0)
+    gross_profit = float(summary.get("gross_profit") or 0)
+    if not revenue and not cups and not receipts:
+        headline = "今日尚無已記錄的銷售數據。"
+        highlights = ["目前沒有可供分析的營收、杯數或收據資料。"]
+        actions = ["確認 POS 收據或每日結帳資料已同步。"]
+    else:
+        headline = (
+            f"截至目前營收 HK${revenue:,.0f}，售出 {cups} 杯、"
+            f"{receipts} 張已付款收據，毛利 HK${gross_profit:,.0f}。"
+        )
+        highlights = []
+        top = report.get("top_by_qty")
+        if top:
+            highlights.append(f"銷量領先品項是 {top['name']}（{top['qty']} 杯）。")
+        peak = report.get("peak_hour")
+        if peak:
+            highlights.append(f"目前尖峰時段為 {peak['label']}。")
+        if not highlights:
+            highlights.append("目前銷售數據尚不足以識別熱門品項或尖峰時段。")
+        actions = []
+        if top:
+            actions.append(f"留意 {top['name']} 的原料與備貨，避免尖峰時段缺貨。")
+        if peak:
+            actions.append(f"尖峰時段 {peak['label']} 前確認人手與出品備料。")
+        if not actions:
+            actions.append("累積更多 POS 銷售紀錄後再比較品項與時段表現。")
+
+    return {
+        "date": report.get("date") or date.today().isoformat(),
+        "metrics": {
+            "revenue": revenue,
+            "cups": cups,
+            "receipts": receipts,
+            "gross_profit": gross_profit,
+        },
+        "summary": headline,
+        "highlights": highlights[:3],
+        "actions": actions[:3],
+        "fallback": True,
+        "_meta": {
+            "provider": "local",
+            "model": "rule-engine",
+            "generated_at": datetime.now().isoformat(timespec="seconds"),
+        },
+    }
+
+
+def run_business_performance_summary(report: dict[str, Any]) -> dict[str, Any]:
+    """Summarize today's POS analytics with DeepSeek or a transparent local fallback."""
+    daily = report.get("summary") or {}
+    metrics = {
+        "revenue": float(daily.get("revenue") or 0),
+        "cups": int(daily.get("cups") or 0),
+        "paid_receipts": int(daily.get("paid_count") or 0),
+        "gross_profit": float(daily.get("gross_profit") or 0),
+        "average_ticket": float(daily.get("avg_ticket") or 0),
+    }
+    context = {
+        "date": report.get("date") or date.today().isoformat(),
+        "sales_source": report.get("source"),
+        "metrics": metrics,
+        "top_items": [
+            {
+                "name": item.get("name"),
+                "cups": item.get("qty"),
+                "revenue": item.get("revenue"),
+            }
+            for item in (report.get("popular_items") or [])[:5]
+        ],
+        "peak_hour": report.get("peak_hour"),
+        "daily_insights": (report.get("insights") or [])[:5],
+        "seven_day_trend": (report.get("week_trend") or [])[-7:],
+    }
+    try:
+        result = chat_json(
+            PERFORMANCE_SUMMARY_SYSTEM,
+            json.dumps(context, ensure_ascii=False, default=str),
+            temperature=0.25,
+        )
+    except Exception:
+        logger.exception("DeepSeek performance summary failed; using local summary")
+        return _performance_summary_fallback(report)
+
+    headline = str(result.get("summary") or "").strip()
+    if not headline:
+        logger.warning("DeepSeek returned an empty performance summary; using local summary")
+        return _performance_summary_fallback(report)
+
+    def clean_points(value: Any) -> list[str]:
+        if not isinstance(value, list):
+            return []
+        return [
+            str(item).strip()[:160]
+            for item in value
+            if isinstance(item, str) and item.strip()
+        ][:3]
+
+    return {
+        "date": context["date"],
+        "metrics": {
+            "revenue": metrics["revenue"],
+            "cups": metrics["cups"],
+            "receipts": metrics["paid_receipts"],
+            "gross_profit": metrics["gross_profit"],
+        },
+        "summary": headline[:500],
+        "highlights": clean_points(result.get("highlights")),
+        "actions": clean_points(result.get("actions")),
+        "fallback": False,
+        "_meta": result.get("_meta") or {
+            "provider": "deepseek",
+            "model": config.DEEPSEEK_MODEL,
+            "generated_at": datetime.now().isoformat(timespec="seconds"),
+        },
+    }
 
 
 def build_business_context(

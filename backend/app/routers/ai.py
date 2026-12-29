@@ -68,6 +68,14 @@ def api_ai_marketing(body: AgentRunIn | None = None):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
 
+@router.post("/api/ai/performance-summary")
+def api_ai_performance_summary():
+    try:
+        report = db.daily_analytics()
+        return ai_agent.run_business_performance_summary(report)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
 @router.get("/api/ai/runs")
 def api_ai_runs(limit: int = 10):
     return {"runs": db.list_agent_runs(limit=limit)}

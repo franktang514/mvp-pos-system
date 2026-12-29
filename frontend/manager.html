@@ -217,6 +217,32 @@
 
     <!-- 儀表板 -->
     <section id="panel-dashboard" class="panel">
+      <div class="card" style="margin-bottom:1.25rem" aria-labelledby="performance-summary-title">
+        <div class="report-header">
+          <div>
+            <h2 id="performance-summary-title">今日商家成效摘要 <span class="badge" id="performance-summary-source">自動整理</span></h2>
+            <p class="hint" id="performance-summary-meta" aria-live="polite">正在整理今日 POS 數據…</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-performance-summary-refresh">
+            重新生成
+          </button>
+        </div>
+        <div id="performance-summary-content" aria-live="polite" aria-busy="true">
+          <p id="performance-summary-text" style="margin-bottom:0.75rem">正在整理今日成效，請稍候。</p>
+          <div class="grid-2">
+            <div>
+              <strong>重點</strong>
+              <div class="insight-list" id="performance-summary-highlights"></div>
+            </div>
+            <div>
+              <strong>營運建議</strong>
+              <div class="insight-list" id="performance-summary-actions"></div>
+            </div>
+          </div>
+          <p class="hint" id="performance-summary-metrics" style="margin-bottom:0"></p>
+        </div>
+      </div>
+
       <div class="stats-grid" id="summary-stats">
         <div class="stat-card"><div class="label">累計營業日</div><div class="value blue" id="s-days">—</div></div>
         <div class="stat-card"><div class="label">累計杯數</div><div class="value" id="s-cups">—</div></div>

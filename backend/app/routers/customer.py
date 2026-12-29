@@ -63,9 +63,25 @@ class OrderChatIn(BaseModel):
     notes: str = ""
     session_id: str = ""
 
+class MenuRecommendationCartItem(BaseModel):
+    product_id: int
+    quantity: int = Field(1, ge=1, le=20)
+
+class MenuRecommendationIn(BaseModel):
+    cart: list[MenuRecommendationCartItem] = Field(default_factory=list, max_length=50)
+    preferences: str = Field("", max_length=200)
+
 @router.get("/api/menu")
 def api_menu():
     return {"products": db.list_products(active_only=True)}
+
+@router.post("/api/customer/menu-recommendations")
+def api_customer_menu_recommendations(body: MenuRecommendationIn):
+    return ai_agent.run_menu_recommendations(
+        cart=[item.model_dump() for item in body.cart],
+        preferences=body.preferences,
+        products=db.list_products(active_only=True),
+    )
 
 @router.post("/api/customer/order-chat")
 def api_customer_order_chat(body: OrderChatIn):

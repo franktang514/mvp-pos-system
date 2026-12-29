@@ -172,6 +172,21 @@
           <p id="cust-a11y-hint" class="hint">此資訊會傳給店長，方便提供現場協助。</p>
         </div>
       </div>
+      <section class="card" aria-labelledby="menu-recommendations-title" style="margin-bottom:1rem">
+        <div class="voice-order-header">
+          <div>
+            <h3 id="menu-recommendations-title">✨ 智慧菜單推薦</h3>
+            <p class="hint" id="menu-recommendations-summary" aria-live="polite">
+              AI 正在根據菜單和你的選擇準備推薦…
+            </p>
+            <p class="hint">推薦會參考購物車與備註；備註會送至已設定的 DeepSeek API。未設定時使用本地推薦。</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-menu-recommendations">
+            更新推薦
+          </button>
+        </div>
+        <div class="product-grid" id="menu-recommendations" role="list" aria-label="智慧菜單推薦"></div>
+      </section>
       <div
         class="product-grid"
         id="menu-grid"

@@ -434,6 +434,69 @@ async function loadMenu() {
   });
 }
 
+async function loadMenuRecommendations() {
+  const button = $("#btn-menu-recommendations");
+  const grid = $("#menu-recommendations");
+  const summary = $("#menu-recommendations-summary");
+  if (!button || !grid || !summary) return;
+
+  button.disabled = true;
+  button.textContent = "推薦中…";
+  summary.textContent = "正在分析菜單和你的購物車…";
+  grid.innerHTML = "";
+  try {
+    const result = await api("/api/customer/menu-recommendations", {
+      method: "POST",
+      body: JSON.stringify({
+        cart: [...cart.values()].map(({ product, quantity }) => ({
+          product_id: product.id,
+          quantity,
+        })),
+        preferences: $("#cust-notes")?.value || "",
+      }),
+    });
+    const recommendations = result.recommendations || [];
+    const source = result.fallback ? "本地精選" : "DeepSeek AI";
+    summary.textContent = `${result.summary || "為你挑選幾款商品。"}（${source}）`;
+    if (!recommendations.length) {
+      grid.innerHTML = '<p class="muted" role="status">目前沒有其他商品推薦。</p>';
+      return;
+    }
+
+    grid.innerHTML = recommendations
+      .map((item) => {
+        const label = `加入推薦 ${item.name}，${item.reason || "店內精選"}`;
+        return `
+          <button type="button" class="pos-product" role="listitem"
+            data-recommendation-id="${Number(item.product_id)}"
+            data-recommendation-quantity="${Number(item.suggested_quantity) || 1}"
+            aria-label="${escapeHtml(label)}">
+            <span class="pos-icon" aria-hidden="true">✨</span>
+            <span class="pos-name" aria-hidden="true">${escapeHtml(item.name || "店家推薦")}</span>
+            <span class="pos-price" aria-hidden="true">$${fmt(item.price, 1)}</span>
+            <span class="pos-cat" aria-hidden="true">${escapeHtml(item.reason || "店內精選")}</span>
+          </button>`;
+      })
+      .join("");
+
+    grid.querySelectorAll("[data-recommendation-id]").forEach((recommendationButton) => {
+      recommendationButton.addEventListener("click", () => {
+        const product = products.find(
+          (item) => item.id === Number(recommendationButton.dataset.recommendationId)
+        );
+        if (!product) return;
+        addToCart(product, Number(recommendationButton.dataset.recommendationQuantity) || 1);
+      });
+    });
+  } catch (err) {
+    summary.textContent = "暫時無法取得智慧推薦，請稍後再試。";
+    grid.innerHTML = `<p class="muted" role="status">${escapeHtml(err.message)}</p>`;
+  } finally {
+    button.disabled = false;
+    button.textContent = "更新推薦";
+  }
+}
+
 function addToCart(product, qty = 1, { silent = false } = {}) {
   const n = Math.max(1, Math.min(99, Number(qty) || 1));
   const existing = cart.get(product.id);
@@ -1584,6 +1647,8 @@ function startPolling() {
   syncTtsBtn();
   try {
     await loadMenu();
+    $("#btn-menu-recommendations")?.addEventListener("click", loadMenuRecommendations);
+    loadMenuRecommendations();
     await refreshMyOrders();
     const params = new URLSearchParams(window.location.search);
     const stripeResult = params.get("stripe");

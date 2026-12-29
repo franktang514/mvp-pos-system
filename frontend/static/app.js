@@ -63,6 +63,63 @@ async function api(path, options = {}) {
 }
 
 // ---------- Dashboard ----------
+let performanceSummaryLoaded = false;
+let performanceSummaryInFlight = false;
+
+async function loadPerformanceSummary(force = false) {
+  if (performanceSummaryInFlight || (performanceSummaryLoaded && !force)) return;
+  performanceSummaryInFlight = true;
+  const button = $("#btn-performance-summary-refresh");
+  const content = $("#performance-summary-content");
+  const summaryText = $("#performance-summary-text");
+  const source = $("#performance-summary-source");
+  const meta = $("#performance-summary-meta");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "生成中…";
+  }
+  if (content) content.setAttribute("aria-busy", "true");
+  if (meta) meta.textContent = "DeepSeek 正在整理今日 POS 數據…";
+
+  try {
+    const result = await api("/api/ai/performance-summary", { method: "POST" });
+    const metrics = result.metrics || {};
+    if (summaryText) summaryText.textContent = result.summary || "目前沒有摘要內容。";
+    if (source) source.textContent = result.fallback ? "本地規則摘要" : "DeepSeek AI";
+    if (meta) {
+      const generatedAt = result._meta?.generated_at || "";
+      meta.textContent = `${result.date || todayISO()}${generatedAt ? ` · 更新於 ${generatedAt}` : ""}`;
+    }
+    if ($("#performance-summary-metrics")) {
+      $("#performance-summary-metrics").textContent =
+        `今日截至目前：營收 HK$${fmt(metrics.revenue)} · ${fmt(metrics.cups)} 杯 · ` +
+        `${fmt(metrics.receipts)} 張收據 · 毛利 HK$${fmt(metrics.gross_profit)}`;
+    }
+    const renderPoints = (selector, points, emptyText) => {
+      const list = $(selector);
+      if (!list) return;
+      const validPoints = Array.isArray(points) ? points.filter((point) => typeof point === "string") : [];
+      list.innerHTML = validPoints.length
+        ? validPoints.map((point) => `<div class="insight">${escapeHtml(point)}</div>`).join("")
+        : `<div class="insight">${escapeHtml(emptyText)}</div>`;
+    };
+    renderPoints("#performance-summary-highlights", result.highlights, "暫無額外觀察");
+    renderPoints("#performance-summary-actions", result.actions, "暫無建議");
+    performanceSummaryLoaded = true;
+  } catch (err) {
+    if (source) source.textContent = "摘要載入失敗";
+    if (meta) meta.textContent = "無法連接摘要服務，請稍後重試。";
+    if (summaryText) summaryText.textContent = err.message;
+  } finally {
+    performanceSummaryInFlight = false;
+    if (content) content.setAttribute("aria-busy", "false");
+    if (button) {
+      button.disabled = false;
+      button.textContent = "重新生成";
+    }
+  }
+}
+
 function destroyChart(key) {
   if (charts[key]) {
     charts[key].destroy();
@@ -2263,4 +2320,8 @@ if ($("#rc-date")) $("#rc-date").value = todayISO();
 if ($("#rc-filter-date")) $("#rc-filter-date").value = todayISO();
 if ($("#dr-date")) $("#dr-date").value = todayISO();
 
+$("#btn-performance-summary-refresh")?.addEventListener("click", () =>
+  loadPerformanceSummary(true)
+);
+loadPerformanceSummary();
 refreshData().catch((e) => toast(e.message, true));
